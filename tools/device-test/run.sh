@@ -36,14 +36,22 @@ MENU_TMP="$(mktemp -d)"
 mkdir -p "$MENU_TMP/packages"
 cp -r "$ROOT/tools/neko-repo/packages/hello-neko" "$MENU_TMP/packages/"
 bash "$ROOT/tools/neko-repo/build.sh" "$MENU_TMP/packages" "$MENU_TMP/dist" "Device test menu" > /dev/null
-tar -cf "$MENU_TMP/menu.tar" -C "$MENU_TMP/dist" .
-adb exec-in "run-as $PKG sh -c 'rm -rf files/devmenu && mkdir -p files/devmenu && cd files/devmenu && tar -xf -'" < "$MENU_TMP/menu.tar"
+# Files go through /data/local/tmp, which the app can read under run-as (as Android Studio does).
+DEV_TMP=/data/local/tmp/neko-devtest
+adb shell "rm -rf $DEV_TMP && mkdir -p $DEV_TMP/devmenu" || exit 1
+adb push "$MENU_TMP/dist/." "$DEV_TMP/devmenu/" > /dev/null || exit 1
+adb push "$HERE/device-tests.sh" "$DEV_TMP/devtest.sh" > /dev/null || exit 1
+adb shell "chmod -R a+rX $DEV_TMP"
 rm -rf "$MENU_TMP"
+asapp "sh -c 'rm -rf files/devmenu && mkdir -p files/devmenu && cp $DEV_TMP/devmenu/* files/devmenu/ && cp $DEV_TMP/devtest.sh files/devtest.sh'" || exit 1
+asapp test -s files/devtest.sh || { echo "could not copy the test script into the app" >&2; exit 1; }
+asapp test -s files/devmenu/index.json || { echo "could not copy the test menu into the app" >&2; exit 1; }
 
 echo "== Running the tests"
-adb exec-in "run-as $PKG sh -c 'cat > files/devtest.sh'" < "$HERE/device-tests.sh"
 adb shell "run-as $PKG sh files/devtest.sh $REQUIRE_NODE" 2>&1 | tr -d '\r' | tee "$OUT/device-tests.txt"
 status=${PIPESTATUS[0]}
+# A run that printed no summary did not test anything; never count it as a pass.
+grep -q '^Result: ' "$OUT/device-tests.txt" || { echo "The tests did not run to the end." >&2; status=1; }
 
 adb exec-out screencap -p > "$OUT/screen.png" 2>/dev/null || true
 exit "$status"
