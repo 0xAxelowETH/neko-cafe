@@ -20,6 +20,9 @@ class ShellConfig(
  */
 object ShellEnvironment {
 
+    /** The official package menu, published by .github/workflows/packages.yml. */
+    const val DEFAULT_SOURCE = "https://0xaxeloweth.github.io/neko-cafe"
+
     fun prepare(context: Context): ShellConfig {
         val files = context.filesDir
         val home = File(files, "home").apply { mkdirs() }
@@ -31,8 +34,16 @@ object ShellEnvironment {
         val rc = File(home, ".mkshrc")
         if (!rc.exists()) copyAsset(context, "mkshrc", rc)
 
-        // The `neko` command is refreshed on every start so it stays up to date.
+        // The `neko` and `pkg` commands are refreshed on every start so they stay up to date.
         installAsset(context, "neko", File(bin, "neko"), executable = true)
+        installAsset(context, "pkg", File(bin, "pkg"), executable = true)
+
+        // The official menu is the default package source; `neko source <url>` changes it.
+        val sources = File(prefix, "etc/neko/sources")
+        if (!sources.exists()) {
+            sources.parentFile?.mkdirs()
+            sources.writeText("# Neko Cafe package source (base URL that contains index.json)\n$DEFAULT_SOURCE\n")
+        }
 
         // Use bash if the user has placed one in $PREFIX/bin, otherwise Android's built-in shell.
         val userBash = File(bin, "bash")
@@ -50,6 +61,12 @@ object ShellEnvironment {
         env["ENV"] = rc.absolutePath // read by mksh for every interactive shell
         // `neko` runs its package manager from the app's APK through app_process.
         env["NEKO_APK"] = context.applicationInfo.sourceDir
+        // Lets "#!/usr/bin/env node", "#!/bin/sh" and /usr/bin/... paths work (see neko_exec.c).
+        val shim = File(context.applicationInfo.nativeLibraryDir, "libnekoexec.so")
+        if (shim.isFile) env["LD_PRELOAD"] = shim.absolutePath
+        // Libraries of packages are found through the RUNPATH they are built with
+        // ($PREFIX/lib). LD_LIBRARY_PATH is not set on purpose: it would also apply to
+        // Android's own programs and could make them load an incompatible library.
 
         return ShellConfig(
             shell = shell,
@@ -104,7 +121,7 @@ object ShellEnvironment {
             |  - Long-press to select text, then Copy, Paste or More… for the menu
             |  - Tap + for a new session, long-press a tab to close it
             |  - Type ${bold}neko$off to meet the barista
-            |  - Programs in ${'$'}PREFIX/bin can be run directly
+            |  - Install software with ${bold}pkg update$off, then ${bold}pkg install nodejs$off
             |
             |""".trimMargin()
         return art.replace("\n", "\r\n")

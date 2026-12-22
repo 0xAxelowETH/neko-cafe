@@ -13,6 +13,8 @@ and renders it with its own xterm-256color emulator, with no third-party librari
 
 *Keywords: terminal, shell, command line, linux, android terminal emulator.*
 
+New here? Read the **[usage guide](docs/USAGE.md)**.
+
 ## Features
 
 - A real interactive shell (`/system/bin/sh`, or `bash` if you place one in `$PREFIX/bin`)
@@ -30,15 +32,18 @@ and renders it with its own xterm-256color emulator, with no third-party librari
   an emoji or wide character in half, and copied text keeps whole emoji sequences.
 - **More…** opens the app menu: Paste, Copy all text, New session, Close session, Reset terminal
 - Hardware keyboards supported (Ctrl, Alt, arrows, F1–F12, ...)
+- Package manager with a ready-made menu: `pkg update`, then `pkg install nodejs`
+- Linux-style paths work: scripts starting with `#!/usr/bin/env node` or `#!/bin/sh`
+  run unchanged (see *Technical notes*)
 - Foreground service + notification keep sessions alive in the background
 - Coffee-colored theme with a ginger-cat cursor
 
 ## The `neko` command
 
-Every session has a `neko` command, which is also the package manager:
+Every session has a `neko` command, which is also the package manager. The official menu,
+`https://0xaxeloweth.github.io/neko-cafe`, is set as the source on first start.
 
 ```
-$ neko source https://example.com/neko-menu   # where the menu comes from (once)
 $ neko refresh            # fetch the latest menu
 $ neko menu [term]        # list / search packages
 $ neko order hello-neko   # install packages + their dependencies
@@ -47,7 +52,11 @@ $ neko list               # installed packages
 $ neko upgrade            # update installed packages
 $ neko remove hello-neko  # uninstall
 $ neko about              # version, paths, source, Android version, CPU arch
+$ neko source <url>       # use another menu
 ```
+
+`pkg` accepts the familiar names for the same commands: `pkg update`, `pkg upgrade`,
+`pkg install`, `pkg uninstall`, `pkg search`, `pkg list-installed`, `pkg show`.
 
 How it works:
 - Packages are `.tar.gz` archives whose files are extracted into `$PREFIX`
@@ -85,6 +94,11 @@ Hard links inside a package are installed as copies.
 
 Upload the contents of `dist/` to any static HTTPS host (GitHub Pages, a repo's raw URL, ...)
 and run `neko source <that URL>` on the device. A sample package, `hello-neko`, is included.
+
+The official menu is built by `.github/workflows/packages.yml`: it cross-compiles the
+packages that have a recipe in `tools/neko-repo/recipes/` (Node.js for `aarch64` and
+`x86_64`, with the Android NDK), adds the folders in `tools/neko-repo/packages/` and
+publishes the result to GitHub Pages.
 
 ## Directory layout on the device
 
@@ -154,9 +168,15 @@ They run on the computer (no device needed) and cover:
 - **targetSdk is 28 on purpose**: starting with targetSdk 29, Android forbids apps
   from executing programs stored in their own data directory. As a result the app cannot be published
   on Google Play, but it can be sideloaded.
-- No public package menu exists yet: `neko` needs a source you publish with `tools/neko-repo`.
-  Packages built for other Android terminal apps cannot be reused directly, because they are
+- Packages built for other Android terminal apps cannot be reused directly, because they are
   compiled for that app's own install directory (`$PREFIX`).
+- **Exec shim**: Android has no `/bin` or `/usr/bin`. The shell starts with
+  `LD_PRELOAD=libnekoexec.so` (`app/src/main/cpp/neko_exec.c`), which wraps `execve()`:
+  a program path in `/bin`, `/usr/bin`, `/usr/local/bin`, `/sbin` or `/usr/sbin` runs from
+  `$PREFIX/bin` or `/system/bin` instead, and so does the interpreter of a script with
+  such a `#!` line. Native libraries are extracted on install (`useLegacyPackaging`) so the
+  library has a real file path. The path logic is tested with
+  `app/src/main/cpp/test/neko_exec_test.c` (any C compiler; it runs in CI).
 
 ## Source layout
 
@@ -164,8 +184,10 @@ They run on the computer (no device needed) and cover:
 app/src/main/
 ├── assets/
 │   ├── neko                       # the `neko` helper command (installed to $PREFIX/bin)
+│   ├── pkg                        # `pkg` command names, forwarded to `neko`
 │   └── mkshrc                     # default ~/.mkshrc
 ├── cpp/pty.c                      # JNI: create a PTY, fork, exec the shell
+├── cpp/neko_exec*.c               # LD_PRELOAD exec shim for /bin, /usr/bin and #! lines
 └── java/com/nekocafe/terminal/
     ├── MainActivity.kt            # UI: session tabs, menu, extra keys
     ├── TerminalSession.kt         # one shell process + its PTY, writer thread, closing
@@ -173,11 +195,13 @@ app/src/main/
     ├── ProcessTree.kt             # finds every process of a session (to stop them all)
     ├── SessionManager.kt          # list of sessions
     ├── TerminalService.kt         # foreground service + notification
-    ├── ShellEnvironment.kt        # HOME/PREFIX/PATH, installs neko & ~/.mkshrc, welcome message
+    ├── ShellEnvironment.kt        # HOME/PREFIX/PATH, installs neko/pkg & ~/.mkshrc, welcome message
     ├── Pty.kt                     # native method declarations
     ├── emulator/                  # escape sequence parser, screen buffer, character widths
     ├── pkg/                       # package manager behind `neko` (menu, install, tar, JSON)
     └── view/                      # TerminalView (render + input), selection, extra keys, colors
 app/src/test/                      # JVM unit tests (+ the sample menu in resources/)
-tools/neko-repo/                   # build.sh + sample package for publishing a menu
+tools/neko-repo/                   # build.sh + package folders for publishing a menu
+tools/neko-repo/recipes/           # cross-compile scripts (nodejs/build.sh)
+docs/USAGE.md                      # usage guide
 ```

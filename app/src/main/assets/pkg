@@ -1,0 +1,43 @@
+#!/system/bin/sh
+# pkg - familiar package commands for Neko Cafe; every command is handled by `neko`.
+# This file is reinstalled by the app on every start; edits here will be overwritten.
+
+usage() {
+  cat <<'USAGE'
+Usage: pkg <command> [arguments]
+
+  update                 Fetch the latest package menu
+  upgrade                Fetch the menu, then update installed packages
+  install <pkg>...       Install packages and their dependencies
+  reinstall <pkg>...     Install packages again
+  uninstall <pkg>...     Remove packages
+  search <term>          Search the menu
+  list-all               Show every package on the menu
+  list-installed         Show installed packages
+  show <pkg>             Show details about a package
+  source [url]           Show or set where the menu comes from
+
+Short forms: up, i/add, rm/remove, s, la, li, info.
+USAGE
+}
+
+cmd="$1"
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  ""|help|-h|--help) usage ;;
+  update|refresh) exec neko refresh ;;
+  upgrade|up) neko refresh && exec neko upgrade ;;
+  install|i|add) exec neko order "$@" ;;
+  reinstall) exec neko order --reinstall "$@" ;;
+  uninstall|remove|rm) exec neko remove "$@" ;;
+  search|s) exec neko menu "$@" ;;
+  list-all|la) exec neko menu ;;
+  list-installed|li|list) exec neko list ;;
+  show|info) exec neko info "$@" ;;
+  source) exec neko source "$@" ;;
+  *)
+    echo "pkg: unknown command '$cmd'. Try 'pkg help'." >&2
+    exit 1
+    ;;
+esac

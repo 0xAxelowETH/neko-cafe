@@ -1,0 +1,127 @@
+name: Package menu
+
+# Builds the packages and publishes the menu (index.json + archives) to GitHub Pages,
+# which is the app's default package source: https://0xaxeloweth.github.io/neko-cafe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/neko-repo/**"
+      - ".github/workflows/packages.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-menu
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "26.15.1"
+  NDK_VERSION: "28.2.13676358"
+
+jobs:
+  nodejs:
+    name: nodejs (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [aarch64, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+
+      # A finished build is reused until the Node.js version, NDK or recipe changes.
+      - name: Reuse an earlier build
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: out/nodejs-${{ matrix.arch }}.tar
+          key: nodejs-${{ env.NODE_VERSION }}-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ hashFiles('tools/neko-repo/recipes/nodejs/**') }}
+
+      - name: Install the Android NDK
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          SDKMANAGER="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build Node.js ${{ env.NODE_VERSION }} for Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          bash tools/neko-repo/recipes/nodejs/build.sh "$NODE_VERSION" "${{ matrix.arch }}" "out/nodejs-${{ matrix.arch }}"
+          # A tar keeps symlinks (bin/npm) and permissions, which artifacts would lose.
+          tar -cf "out/nodejs-${{ matrix.arch }}.tar" -C "out/nodejs-${{ matrix.arch }}" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nodejs-${{ matrix.arch }}
+          path: out/nodejs-${{ matrix.arch }}.tar
+          retention-days: 7
+
+  menu:
+    needs: nodejs
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nodejs-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Add the built packages
+        run: |
+          pkgs=tools/neko-repo/packages
+          mkdir -p "$pkgs/nodejs"
+          cat > "$pkgs/nodejs/package.conf" <<EOF
+          NAME="nodejs"
+          VERSION="$NODE_VERSION"
+          DESCRIPTION="JavaScript runtime (Node.js $NODE_VERSION LTS) with npm and npx"
+          DEPENDS=""
+          EOF
+          sed -i 's/^ *//' "$pkgs/nodejs/package.conf"
+          for t in artifacts/nodejs-*.tar; do
+            arch="$(basename "$t" .tar)"; arch="${arch#nodejs-}"
+            mkdir -p "$pkgs/nodejs/$arch"
+            tar -xf "$t" -C "$pkgs/nodejs/$arch"
+          done
+          ls "$pkgs"/*
+
+      - name: Build the menu
+        run: bash tools/neko-repo/build.sh tools/neko-repo/packages site "Neko Cafe menu"
+
+      - name: Check the menu
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          menu = json.load(open("site/index.json"))
+          names = {p["name"]: p for p in menu["packages"]}
+          for need in ("hello-neko", "nodejs", "nodejs-lts"):
+              assert need in names, f"{need} missing from the menu"
+          for arch in ("aarch64", "x86_64"):
+              assert arch in names["nodejs"]["files"], f"nodejs has no {arch} build"
+          for p in menu["packages"]:
+              for arch, f in p["files"].items():
+                  assert os.path.getsize(os.path.join("site", f["url"])) == f["size"], f["url"]
+          print("menu OK:", ", ".join(f"{p['name']} {p['version']}" for p in menu["packages"]))
+          EOF
+          ls -la site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

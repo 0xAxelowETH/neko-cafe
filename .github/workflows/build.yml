@@ -29,6 +29,12 @@ jobs:
       # the same one local builds use.
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Test the exec shim (C)
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I app/src/main/cpp \
+            app/src/main/cpp/neko_exec_core.c app/src/main/cpp/test/neko_exec_test.c -o neko_exec_test
+          ./neko_exec_test
+
       - name: Run unit tests and build the debug APK
         run: |
           chmod +x gradlew

@@ -1,0 +1,2 @@
+nodejs-lts is an alias: it only makes sure the nodejs package (the current Node.js LTS
+release, with npm) is installed. Run node, npm and npx as usual.

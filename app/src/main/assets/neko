@@ -50,6 +50,8 @@ run_kitchen() {
     echo "neko: cannot find the Neko Cafe app (NEKO_APK). Please open a new session." >&2
     exit 1
   fi
+  # The exec shim is for programs started from the shell, not for the app's own runtime.
+  unset LD_PRELOAD
   exec /system/bin/app_process -Djava.class.path="$NEKO_APK" /system/bin \
     com.nekocafe.terminal.pkg.NekoCli "$@"
 }

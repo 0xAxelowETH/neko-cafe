@@ -76,6 +76,14 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Extract native libraries to the app's lib folder on install: the shell loads
+            // libnekoexec.so through LD_PRELOAD, which needs a real file path.
+            useLegacyPackaging = true
+        }
+    }
+
     compileOptions {
         // Built-in Kotlin uses targetCompatibility as Kotlin's jvmTarget too.
         sourceCompatibility = JavaVersion.VERSION_17
