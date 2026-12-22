@@ -32,6 +32,7 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
     private var current: TerminalSession? = null
 
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
+    private var waitingForStorage = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +74,14 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
         if (StorageAccess.isAllowed(this)) {
             StorageAccess.createLinks(this)
             Toast.makeText(this, "Shared storage is linked in ~/storage", Toast.LENGTH_SHORT).show()
+        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            waitingForStorage = true
+            Toast.makeText(this, "Turn on \"Allow access to manage all files\" for Neko Cafe", Toast.LENGTH_LONG).show()
+            try {
+                startActivity(StorageAccess.settingsIntent(this))
+            } catch (_: android.content.ActivityNotFoundException) {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
         } else {
             requestPermissions(
                 arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE, android.Manifest.permission.READ_EXTERNAL_STORAGE),
@@ -89,6 +98,18 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
             Toast.makeText(this, "Shared storage is linked in ~/storage", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(this, "Storage access was not allowed", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the "All files access" settings screen.
+        if (waitingForStorage) {
+            waitingForStorage = false
+            if (StorageAccess.isAllowed(this)) {
+                StorageAccess.createLinks(this)
+                Toast.makeText(this, "Shared storage is linked in ~/storage", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

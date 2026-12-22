@@ -193,7 +193,11 @@ jobs:
           ls "$pkgs"/*
 
       - name: Build the menu
-        run: bash tools/neko-repo/build.sh tools/neko-repo/packages site "Neko Cafe menu"
+        run: |
+          bash tools/neko-repo/build.sh tools/neko-repo/packages site "Neko Cafe menu"
+          # The home page of the site (the repository's homepage), next to the menu.
+          cp tools/neko-repo/site/index.html site/index.html
+          cp docs/logo.png site/logo.png
 
       - name: Check the menu
         run: |

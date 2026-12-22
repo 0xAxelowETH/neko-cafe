@@ -121,7 +121,9 @@ agent_add() {
     "$0" order nodejs || exit 1
   fi
   echo "${c_cup}Installing $pkg_name ...${c_off}"
-  npm install -g "$pkg_name" || { echo "neko: npm could not install $pkg_name" >&2; exit 1; }
+  # Some agents download their program in an install script, which npm 12 skips unless allowed.
+  npm install -g --no-fund --no-audit --allow-scripts="$pkg_name" "$pkg_name" ||
+    { echo "neko: npm could not install $pkg_name" >&2; exit 1; }
   key=$(agent_field "$1" 4)
   cmd=$(agent_field "$1" 3)
   echo "${c_cat}=^.^=${c_off} Ready."

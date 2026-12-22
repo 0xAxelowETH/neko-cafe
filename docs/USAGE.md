@@ -4,7 +4,7 @@ A practical guide to the terminal: sessions, the keyboard, installing software a
 running everyday command-line tools.
 
 > Neko Cafe is young. Sections marked **(planned)** describe features that are not in the
-> app yet; they are listed so you know what to expect.
+> app yet; they are listed so you know what to expect. DYOR: check what you install.
 
 ## 1. First steps
 
@@ -101,21 +101,25 @@ pkg update && pkg upgrade  # chain commands with &&
 
 | `pkg` command          | Short    | `neko` equivalent        | `apt` equivalent         |
 |------------------------|----------|--------------------------|--------------------------|
-| `pkg update`           |          | `neko refresh`           | `apt update`             |
-| `pkg upgrade`          | `up`     | `neko refresh && neko upgrade` | `apt upgrade`      |
+| `pkg update`           | `refresh` | `neko refresh`          | `apt update`             |
+| `pkg upgrade`          | `up`, `full-upgrade` | `neko refresh && neko upgrade` | `apt upgrade` |
 | `pkg install <pkg>`    | `i`, `add` | `neko order <pkg>`     | `apt install <pkg>`      |
 | `pkg reinstall <pkg>`  |          | `neko order --reinstall <pkg>` | `apt reinstall <pkg>` |
-| `pkg uninstall <pkg>`  | `rm`, `remove` | `neko remove <pkg>` | `apt remove <pkg>`       |
+| `pkg uninstall <pkg>`  | `rm`, `remove`, `purge` | `neko remove <pkg>` | `apt remove <pkg>` |
 | `pkg search <term>`    | `s`      | `neko menu <term>`       | `apt search <term>`      |
 | `pkg list-all`         | `la`     | `neko menu`              | `apt list`               |
-| `pkg list-installed`   | `li`     | `neko list`              | `apt list --installed`   |
+| `pkg list-installed`   | `li`, `list` | `neko list`          | `apt list --installed`   |
 | `pkg show <pkg>`       | `info`   | `neko info <pkg>`        | `apt show <pkg>`         |
-| `pkg files <pkg>`      |          | `neko files <pkg>`       |                          |
+| `pkg files <pkg>`      | `list-files` | `neko files <pkg>`   |                          |
 | `pkg clean`            | `autoclean` | `neko clean`          | `apt clean`              |
 | `pkg source [url]`     |          | `neko source [url]`      |                          |
 | `pkg help`             |          | `neko help`              | `apt help`               |
 
+Options: `-y` / `--yes` are accepted (pkg never asks anyway); `pkg uninstall --force <pkg>`
+removes a package even if another one needs it; `pkg reinstall` repairs a damaged install.
+
 `neko about` shows the app version, folders, package source, Android version and CPU type.
+The phone and AI agent commands of `neko` are in sections 6 and 7.
 
 ### 2.7 Where packages go
 
@@ -155,6 +159,14 @@ changed on the way (`pkg` warns you).
 | `sqlite`          | The `sqlite3` database command                            |
 | `xz`, `bzip2`     | Compression tools                                         |
 | `ncurses`         | Terminal database plus `clear`, `reset`, `tput`           |
+| `vim`             | Vim text editor (`vi` too)                                |
+| `tmux`            | Windows, panes and sessions that survive closing the tab  |
+| `htop`            | Interactive process viewer                                |
+| `jq`              | JSON processor                                            |
+| `fd`              | Fast, friendly file finder                                |
+| `wget`            | Downloads files from the web                              |
+| `make`            | GNU make                                                  |
+| `libarchive`      | `unzip`, `bsdtar` (also makes zip and 7z), `bsdcpio`      |
 | `ca-certificates` | Trusted certificates for HTTPS (installed automatically)  |
 | `hello-neko`      | A small sample package                                    |
 
@@ -231,9 +243,89 @@ chmod +x $PREFIX/bin/hello
 hello
 ```
 
-Access to the phone's shared storage (`/sdcard`, Downloads, ...) is **(planned)**.
+### Shared storage (Downloads, photos, ...)
 
-## 6. Shell tips
+```sh
+neko setup-storage
+```
+
+Allow access when Android asks. On Android 11 and newer a settings screen opens: turn on
+**Allow access to manage all files** for Neko Cafe and come back. Then `~/storage` has links
+to the shared folders:
+
+| Link                  | Folder                    |
+|-----------------------|---------------------------|
+| `~/storage/shared`    | The whole shared storage  |
+| `~/storage/downloads` | Download                  |
+| `~/storage/dcim`      | Camera photos             |
+| `~/storage/pictures`, `music`, `movies`, `documents` | The matching folders |
+
+```sh
+cp ~/storage/downloads/data.csv ~
+cp report.pdf ~/storage/documents/
+```
+
+Programs you run can then read and change those files, so only run software you trust.
+
+## 6. Working with your phone
+
+These commands ask the app to do things only an app can do:
+
+| Command                         | What it does                                                 |
+|---------------------------------|--------------------------------------------------------------|
+| `neko open <file>`              | Opens a file in the app Android picks (PDF viewer, gallery…) |
+| `neko open <url>`               | Opens a link in the browser (`mailto:`, `tel:` work too)     |
+| `neko open --chooser <file>`    | Lets you choose the app                                      |
+| `neko share <file>`             | Shares a file (send it by chat, mail, …)                     |
+| `neko share --text "hello"`     | Shares text                                                  |
+| `neko copy [text]`              | Copies text, or what is piped in: `cat notes.txt \| neko copy` |
+| `neko paste`                    | Prints the clipboard: `neko paste > notes.txt`               |
+| `neko wake-lock`                | Keeps running with the screen off; `neko wake-unlock` stops  |
+| `neko battery`                  | Asks Android not to stop Neko Cafe in the background         |
+
+Files you open or share are given to the other app read-only, one at a time.
+
+**Long jobs.** Android may pause apps in the background. For a long build or download, run
+`neko wake-lock` (or tap **Stay awake** in the notification) and, if the job still stops,
+`neko battery` once. Release the wake lock when you are done: it uses battery.
+
+## 7. AI agents
+
+Neko Cafe can install AI coding agents that run in the terminal. They use **your own API
+key** with their provider, so their terms and prices apply; nothing is shared with
+Neko Cafe.
+
+```sh
+neko agent                    # the agents you can add, and which are installed
+neko agent add gemini         # installs the agent (and Node.js first, if needed)
+neko agent key gemini         # paste your API key; it is not shown on screen
+```
+
+Then open a **new session** (tap **+**) and start the agent, for example `gemini`.
+
+| Name     | Agent                       | Key variable        | Where to get a key        |
+|----------|-----------------------------|---------------------|---------------------------|
+| `gemini` | Gemini CLI by Google        | `GEMINI_API_KEY`    | Google AI Studio          |
+| `claude` | Claude Code by Anthropic    | `ANTHROPIC_API_KEY` | Anthropic Console         |
+| `codex`  | Codex CLI by OpenAI         | `OPENAI_API_KEY`    | OpenAI Platform           |
+
+Any other agent published on npm works the same way: `neko agent add <npm-package>`, then
+`neko agent key <VARIABLE_NAME>` for the variable it reads.
+
+More:
+
+```sh
+neko agent key                # the names of the saved keys (never the keys themselves)
+neko agent key gemini --delete
+neko agent remove gemini
+```
+
+How keys are kept: they are encrypted with a key held by the Android Keystore (in the
+phone's secure hardware where it has one) and given to new sessions as environment
+variables. Anyone who can run commands in your sessions can read them (`env`), so do not
+share screenshots of `env`, and delete keys you no longer use.
+
+## 8. Shell tips
 
 ```sh
 alias gs='git status'    # add aliases to ~/.mkshrc to keep them (ll and la exist)
@@ -245,7 +337,7 @@ cmd &                    # run in the background; `jobs`, `fg`, `kill %1`
 
 Once `bash` is installed (`$PREFIX/bin/bash`), new sessions start it automatically.
 
-## 7. Troubleshooting
+## 9. Troubleshooting
 
 | Problem                                   | Try                                                      |
 |-------------------------------------------|----------------------------------------------------------|
@@ -256,6 +348,10 @@ Once `bash` is installed (`$PREFIX/bin/bash`), new sessions start it automatical
 | `not executable: 64-bit ELF file`         | The program was built for another CPU type               |
 | A program hangs                           | CTRL then `c`; or close the session from its tab         |
 | The screen looks garbled                  | Run `reset`                                              |
+| "Cannot reach the Neko Cafe app"          | Open the app; `neko open`/`copy`/... need it running     |
+| "The menu's signature is not valid"       | Try again later; if it persists, report it (Security)    |
+| An agent says its key is missing          | `neko agent key <name>`, then open a new session         |
+| `~/storage` is empty or "Permission denied" | Run `neko setup-storage` again and allow access        |
 
 To start over completely, clear the app's storage in Android settings (this deletes your
 home folder and every installed package).

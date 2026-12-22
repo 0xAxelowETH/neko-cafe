@@ -2,8 +2,12 @@ package com.nekocafe.terminal
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.provider.Settings
 import android.system.Os
 import java.io.File
 
@@ -13,8 +17,25 @@ import java.io.File
  */
 object StorageAccess {
 
+    /**
+     * Up to Android 10 the storage permission is enough. From Android 11 on, an app that
+     * targets an older Android only sees its own media with it, so the "All files access"
+     * setting is needed to use shared folders like a computer's.
+     */
     fun isAllowed(context: Context): Boolean =
-        context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+
+    /** true if access is asked for on a settings screen rather than in a permission dialog. */
+    val usesSettingsScreen: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+    /** The settings screen where the user turns on "All files access" for Neko Cafe. */
+    @android.annotation.TargetApi(Build.VERSION_CODES.R)
+    fun settingsIntent(context: Context): Intent =
+        Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
 
     /** (Re)creates the links in ~/storage. Returns the folder. */
     @Suppress("DEPRECATION")

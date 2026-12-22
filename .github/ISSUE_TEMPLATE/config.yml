@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage guide
+    url: https://github.com/0xAxelowETH/neko-cafe/blob/main/docs/USAGE.md
+    about: How to install software, use storage, agents and more.
+  - name: Report a security problem
+    url: https://github.com/0xAxelowETH/neko-cafe/security/advisories/new
+    about: Please report security problems privately, not in a public issue.

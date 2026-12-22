@@ -1,0 +1,46 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Please check the
+        [usage guide](https://github.com/0xAxelowETH/neko-cafe/blob/main/docs/USAGE.md) and the
+        existing issues first. **Never paste API keys or passwords here.**
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. pkg install ...
+        2. run ...
+        3. see the error
+    validations:
+      required: true
+  - type: textarea
+    id: about
+    attributes:
+      label: Output of `neko about`
+      description: Shows the app version, Android version and architecture.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output
+      description: Copy it from the terminal (long-press, Copy, or More… → Copy all text).
+      render: text
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model
+      placeholder: e.g. Samsung Galaxy A54

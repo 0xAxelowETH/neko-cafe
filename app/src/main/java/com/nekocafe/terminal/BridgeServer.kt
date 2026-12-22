@@ -178,7 +178,11 @@ class BridgeServer(private val service: TerminalService) {
                     .setAction(MainActivity.ACTION_SETUP_STORAGE)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-            ASKED to "Allow storage access on the screen; ~/storage appears once you do."
+            ASKED to if (StorageAccess.usesSettingsScreen) {
+                "Turn on \"Allow access to manage all files\" for Neko Cafe on the screen;\n~/storage appears when you come back."
+            } else {
+                "Allow storage access on the screen; ~/storage appears once you do."
+            }
         }
     }
 

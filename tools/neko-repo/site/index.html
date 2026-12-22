@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neko Cafe: a cozy terminal for Android</title>
+<meta name="description" content="Neko Cafe is a terminal for Android with a real shell, a package menu (Python, Node.js, git, vim, ...) and AI agents.">
+<link rel="icon" href="logo.png">
+<style>
+  :root { --espresso:#1e1612; --roast:#2a1f1a; --mocha:#3e2f27; --cream:#f2e6d8; --latte:#b8a595; --ginger:#f0913a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--espresso); color:var(--cream); font:16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color:var(--ginger); }
+  main { max-width:920px; margin:0 auto; padding:40px 20px 64px; }
+  header { display:flex; gap:28px; align-items:center; flex-wrap:wrap; }
+  header img { width:128px; height:128px; border-radius:28px; }
+  h1 { margin:0; font-size:44px; line-height:1.1; }
+  .tag { color:var(--latte); font-size:20px; margin:6px 0 18px; }
+  .btn { display:inline-block; background:var(--ginger); color:var(--espresso); font-weight:700; text-decoration:none; padding:12px 22px; border-radius:10px; margin:4px 10px 4px 0; }
+  .btn.alt { background:transparent; color:var(--cream); border:1px solid var(--mocha); }
+  h2 { margin-top:48px; font-size:26px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:14px; }
+  .card { background:var(--roast); border:1px solid var(--mocha); border-radius:14px; padding:16px 18px; }
+  .card b { color:var(--ginger); }
+  pre { background:#000; color:var(--cream); border-radius:12px; padding:16px 18px; overflow-x:auto; font:14px/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  pre .p { color:var(--ginger); }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:8px 10px; border-bottom:1px solid var(--mocha); vertical-align:top; }
+  td:first-child { font-family:ui-monospace, Menlo, Consolas, monospace; color:var(--ginger); white-space:nowrap; }
+  td.v { color:var(--latte); white-space:nowrap; }
+  .note { color:var(--latte); font-size:14px; }
+  footer { margin-top:56px; color:var(--latte); font-size:14px; border-top:1px solid var(--mocha); padding-top:18px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.png" alt="Neko Cafe logo: a coffee cup with a terminal prompt and a cat">
+    <div>
+      <h1>Neko Cafe</h1>
+      <div class="tag">A cozy terminal for Android</div>
+      <a class="btn" href="https://github.com/0xAxelowETH/neko-cafe/releases/latest">Download the APK</a>
+      <a class="btn alt" href="https://github.com/0xAxelowETH/neko-cafe">Source on GitHub</a>
+      <a class="btn alt" href="https://github.com/0xAxelowETH/neko-cafe/blob/main/docs/USAGE.md">Usage guide</a>
+    </div>
+  </header>
+
+  <h2>What's on the counter</h2>
+  <div class="grid">
+    <div class="card"><b>A real shell</b><br>A real terminal with colors, tabs for several sessions, extra keys and text selection.</div>
+    <div class="card"><b>A package menu</b><br><code>pkg install python</code>: Python, Node.js, git, vim, tmux, ssh and more, built for 64-bit ARM and x86.</div>
+    <div class="card"><b>AI agents</b><br><code>neko agent add gemini</code>: Gemini CLI, Claude Code or Codex, with API keys kept encrypted on the phone.</div>
+    <div class="card"><b>Works with your phone</b><br>Open and share files, use the clipboard and shared storage, stay awake for long jobs.</div>
+    <div class="card"><b>Safe by design</b><br>Signed releases, a signed menu, checksums for every package, and no backups of your keys.</div>
+    <div class="card"><b>Open source</b><br>Apache-2.0, no third-party libraries, tested on Android 10 and 15.</div>
+  </div>
+
+  <h2>First steps</h2>
+<pre><span class="p">$</span> pkg update
+<span class="p">$</span> pkg install python git
+<span class="p">$</span> python3 -c "print('hello from Neko Cafe')"
+hello from Neko Cafe
+<span class="p">$</span> neko agent add gemini
+<span class="p">$</span> neko agent key gemini</pre>
+
+  <h2>On the menu today</h2>
+  <p class="note" id="menu-status">Loading the menu…</p>
+  <table id="menu"></table>
+  <p class="note">This site also serves the menu itself (<a href="index.json">index.json</a>, signed in
+  <a href="index.json.sig">index.json.sig</a>). The app checks the signature before it uses the menu.</p>
+
+  <footer>
+    DYOR...!!!! Do your own research: Neko Cafe is free software that comes with no warranty.
+    Licensed under the <a href="https://github.com/0xAxelowETH/neko-cafe/blob/main/LICENSE">Apache License 2.0</a>.
+  </footer>
+</main>
+<script>
+fetch("index.json").then(r => r.json()).then(menu => {
+  const table = document.getElementById("menu");
+  const pkgs = menu.packages.filter(p => p.name !== "hello-neko").sort((a, b) => a.name.localeCompare(b.name));
+  for (const p of pkgs) {
+    const tr = table.insertRow();
+    tr.insertCell().textContent = p.name;
+    const v = tr.insertCell(); v.textContent = p.version; v.className = "v";
+    tr.insertCell().textContent = p.description || "";
+  }
+  document.getElementById("menu-status").textContent = pkgs.length + " packages, install any of them with: pkg install <name>";
+}).catch(() => { document.getElementById("menu-status").textContent = "The menu could not be loaded right now."; });
+</script>
+</body>
+</html>

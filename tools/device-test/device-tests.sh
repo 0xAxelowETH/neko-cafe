@@ -216,13 +216,25 @@ fi
 # ---------------------------------------------------------------- AI agents
 section "AI agents (neko agent)"
 if [ $node_ready -eq 1 ]; then
+  # agent_test <name> <command> <text --version prints>: on failure, shows what npm installed.
+  agent_test() {
+    expect "neko agent add $1" "Ready" neko agent add "$1"
+    out=$("$2" --version 2>&1)
+    code=$?
+    case "$out" in
+      *"$3"*) [ $code -eq 0 ] && { ok "$2 runs"; return; } ;;
+    esac
+    bin=$(command -v "$2")
+    real=$(readlink -f "$bin" 2>/dev/null)
+    diag=$(node --trace-uncaught --trace-exit "$real" --version 2>&1 | tail -n 20)
+    bad "$2 runs" "exit $code: $out
+bin: $bin -> $real
+direct run: $diag"
+  }
   expect "neko agent lists the agents" "gemini" neko agent
-  expect "neko agent add gemini (orders Node.js first)" "Ready" neko agent add gemini
-  expect "gemini runs" "." gemini --version
-  expect "neko agent add claude" "Ready" neko agent add claude
-  expect "claude runs" "Claude Code" claude --version
-  expect "neko agent add codex" "Ready" neko agent add codex
-  expect "codex runs" "codex" codex --version
+  agent_test gemini gemini "."
+  agent_test claude claude "Claude Code"
+  agent_test codex codex "codex"
   for a in gemini claude codex; do neko agent remove "$a" > /dev/null 2>&1; done
   pkg uninstall nodejs > /dev/null 2>&1
 else
@@ -313,9 +325,16 @@ if base_test python; then
   expect "pip install (pure Python package)" "Successfully installed" pip install --no-cache-dir six
   expect "installed module imports" "six-ok" python3 -c 'import six; print("six-ok")'
 fi
+rm -f "$TMPDIR/rg.txt" "$TMPDIR/k" "$TMPDIR/k.pub" "$TMPDIR/t-py"
+for name in python openssh ripgrep sqlite xz bzip2 git curl openssl less nano bash ncurses ca-certificates; do
+  pkg list-installed 2>/dev/null | grep -q "^  $name " && neko remove --force "$name" > /dev/null 2>&1
+done
+rm -rf "$TMPDIR/hw" "$TMPDIR/t-bash"
+
 # ---------------------------------------------------------------- ARM packages
 # Phones are ARM; these emulators are x86_64. Android 11+ emulator images can run ARM
 # programs through Google's translation layer, so the aarch64 packages get a smoke test.
+# (After the x86_64 packages are removed: their libraries would be found first.)
 section "aarch64 packages (through ARM translation)"
 ARMP="$TMPDIR/armprefix"
 rm -rf "$ARMP"; mkdir -p "$ARMP/etc/neko"
@@ -339,12 +358,6 @@ else
   esac
 fi
 rm -rf "$ARMP" "$TMPDIR/arm.log"
-
-rm -f "$TMPDIR/rg.txt" "$TMPDIR/k" "$TMPDIR/k.pub" "$TMPDIR/t-py"
-for name in python openssh ripgrep sqlite xz bzip2 git curl openssl less nano bash ncurses ca-certificates; do
-  pkg list-installed 2>/dev/null | grep -q "^  $name " && neko remove --force "$name" > /dev/null 2>&1
-done
-rm -rf "$TMPDIR/hw" "$TMPDIR/t-bash"
 
 rm -rf "$TMPDIR/t-env" "$TMPDIR/t-bin" "$TMPDIR/t-s" "$TMPDIR/t-node" "$TMPDIR/proj"
 echo

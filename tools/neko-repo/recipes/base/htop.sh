@@ -13,6 +13,7 @@ build() {
     --disable-delayacct --disable-sensors --disable-hwloc \
     HTOP_NCURSESW_CONFIG_SCRIPT=false \
     LIBS="-lncursesw" ac_cv_lib_ncursesw_addnwstr=yes
-  make -j"$(nproc)" CC="$CC $ANDROID_COMPAT"
+  # strchrnul is only declared with _GNU_SOURCE on Android.
+  make -j"$(nproc)" CC="$CC $ANDROID_COMPAT -D_GNU_SOURCE"
   make install DESTDIR="$DEST"
 }
