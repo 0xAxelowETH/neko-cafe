@@ -69,6 +69,8 @@ object ShellEnvironment {
         env["ENV"] = rc.absolutePath // read by mksh for every interactive shell
         // `neko` runs its package manager from the app's APK through app_process.
         env["NEKO_APK"] = context.applicationInfo.sourceDir
+        // ...and loads the app's native library from here to end the process cleanly.
+        env["NEKO_LIBDIR"] = context.applicationInfo.nativeLibraryDir
         // Lets "#!/usr/bin/env node", "#!/bin/sh" and /usr/bin/... paths work (see neko_exec.c).
         val shim = File(context.applicationInfo.nativeLibraryDir, "libnekoexec.so")
         if (shim.isFile) env["LD_PRELOAD"] = shim.absolutePath

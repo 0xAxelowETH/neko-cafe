@@ -47,11 +47,34 @@ object NekoCli {
         }
         out.flush()
         System.err.flush()
-        // halt() rather than exit(): the work is done and flushed (files are written atomically),
-        // and on some Android versions the runtime's shutdown under app_process can crash
-        // (seen as "Segmentation fault" after a successful command on Android 10).
+        exitProcess(code)
+    }
+
+    /**
+     * Ends the process without the runtime's shutdown. Under app_process on Android 10 the
+     * shutdown can crash or abort after a successful command ("Segmentation fault", or exit
+     * code 134), and even Runtime.halt() still runs the C library's exit handlers, where the
+     * abort happens. The app's native library offers _exit(), which skips them; halt() is the
+     * fallback if it cannot be loaded. The work is done and flushed by then.
+     */
+    // load() with a full path: under app_process there is no app class loader that knows the
+    // app's library folder, so loadLibrary() cannot find it. The path comes from the app itself.
+    @android.annotation.SuppressLint("UnsafeDynamicallyLoadedCode")
+    private fun exitProcess(code: Int) {
+        val libDir = System.getenv("NEKO_LIBDIR")
+        if (!libDir.isNullOrEmpty()) {
+            try {
+                System.load(File(libDir, "libcliterm.so").absolutePath)
+                exitNow(code)
+            } catch (_: Throwable) {
+                // Not loadable here: fall back to halt().
+            }
+        }
         Runtime.getRuntime().halt(code)
     }
+
+    @JvmStatic
+    private external fun exitNow(code: Int)
 
     private fun run(args: List<String>): Int {
         val prefixPath = System.getenv("PREFIX") ?: throw NekoException("\$PREFIX is not set; run neko inside Neko Cafe")

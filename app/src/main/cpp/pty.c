@@ -199,3 +199,16 @@ Java_com_nekocafe_terminal_Pty_waitFor(JNIEnv *env, jclass clazz, jint pid) {
     if (WIFSIGNALED(status)) return -WTERMSIG(status);
     return 0;
 }
+
+/*
+ * Ends the process at once with the given exit code, without running exit handlers.
+ * Used by the package commands (NekoCli under app_process): on Android 10 the runtime's
+ * own exit handlers can abort or crash after the work is done, turning success into a
+ * failed exit code. Everything has been flushed and written by then.
+ */
+JNIEXPORT void JNICALL
+Java_com_nekocafe_terminal_pkg_NekoCli_exitNow(JNIEnv *env, jclass clazz, jint code) {
+    (void) env;
+    (void) clazz;
+    _exit(code);
+}

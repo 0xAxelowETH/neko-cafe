@@ -2,7 +2,7 @@
 # neko - the Neko Cafe helper command.
 # This file is reinstalled by the app on every start; edits here will be overwritten.
 
-NEKO_VERSION="1.2"
+NEKO_VERSION="1.3"
 
 c_cat=$(printf '\033[38;5;208m')
 c_cup=$(printf '\033[38;5;223m')
@@ -54,6 +54,10 @@ run_kitchen() {
     echo "neko: cannot find the Neko Cafe app (NEKO_APK). Please open a new session." >&2
     exit 1
   fi
+  # Where the app's native library is (to end the process cleanly); sessions opened
+  # before NEKO_LIBDIR existed still have it in LD_PRELOAD's folder.
+  if [ -z "$NEKO_LIBDIR" ] && [ -n "$LD_PRELOAD" ]; then NEKO_LIBDIR="${LD_PRELOAD%/*}"; fi
+  export NEKO_LIBDIR
   # The exec shim is for programs started from the shell, not for the app's own runtime.
   unset LD_PRELOAD
   exec /system/bin/app_process -Djava.class.path="$NEKO_APK" /system/bin \
