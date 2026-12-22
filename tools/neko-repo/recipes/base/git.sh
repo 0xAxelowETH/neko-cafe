@@ -26,6 +26,8 @@ build() {
     # installed scripts are switched to /system/bin/sh below.
     SHELL_PATH=/bin/sh
     DEFAULT_PAGER=less DEFAULT_EDITOR=nano
+    # sync_file_range (Android 8) and getrandom (Android 9) are newer than Android 7.
+    HAVE_SYNC_FILE_RANGE= CSPRNG_METHOD=arc4random
   )
   make -j"$(nproc)" "${opts[@]}" all
   make "${opts[@]}" DESTDIR="$DEST" install

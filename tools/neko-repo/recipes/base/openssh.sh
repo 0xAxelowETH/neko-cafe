@@ -29,7 +29,8 @@ H
     --without-security-key-builtin --disable-strip --disable-lastlog --disable-utmp \
     --disable-utmpx --disable-wtmp --disable-wtmpx --disable-pututline --disable-pututxline \
     --with-privsep-path="$NEKO_PREFIX/var/empty" --with-pid-dir="$NEKO_PREFIX/var/run" \
-    --with-default-path="$NEKO_PREFIX/bin:/system/bin"
+    --with-default-path="$NEKO_PREFIX/bin:/system/bin" \
+    ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes
   local tools=(ssh scp sftp ssh-keygen ssh-agent ssh-add ssh-keyscan)
   make -j"$(nproc)" "${tools[@]}"
   local root="$DEST$NEKO_PREFIX"

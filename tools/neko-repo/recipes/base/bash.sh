@@ -9,6 +9,7 @@ SRC_SHA256=0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba
 
 build() {
   fetch_source
+  use_android_compat
   CPPFLAGS="$CPPFLAGS -DSYS_BASHRC='\"$NEKO_PREFIX/etc/bash.bashrc\"' -DSYS_BASH_LOGOUT='\"$NEKO_PREFIX/etc/bash.bash_logout\"'"
   CPPFLAGS="$CPPFLAGS -DDEFAULT_PATH_VALUE='\"$NEKO_PREFIX/bin:/system/bin:/system/xbin\"'"
   CPPFLAGS="$CPPFLAGS -DSTANDARD_UTILS_PATH='\"$NEKO_PREFIX/bin:/system/bin:/system/xbin\"'"

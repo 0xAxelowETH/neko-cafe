@@ -19,6 +19,20 @@ static inline void neko_endpwent(void) {}
 #define setpwent neko_setpwent
 #define endpwent neko_endpwent
 
+/* Listing all groups (getgrent, API 26). */
+#include <grp.h>
+static inline struct group *neko_getgrent(void) { return NULL; }
+static inline void neko_setgrent(void) {}
+static inline void neko_endgrent(void) {}
+#define getgrent neko_getgrent
+#define setgrent neko_setgrent
+#define endgrent neko_endgrent
+
+/* mblen (API 26): the same as mbtowc without storing the character. */
+#include <stdlib.h>
+static inline int neko_mblen(const char *s, size_t n) { return mbtowc(NULL, s, n); }
+#define mblen neko_mblen
+
 /* nl_langinfo (API 26): Neko Cafe always runs in UTF-8. */
 #include <langinfo.h>
 static inline char *neko_nl_langinfo(nl_item item) { (void) item; return (char *) "UTF-8"; }
