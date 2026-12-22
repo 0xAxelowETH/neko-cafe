@@ -41,11 +41,10 @@ toolchain_env() {
   export PKG_CONFIG_LIBDIR="$DEV/lib/pkgconfig"
 }
 
-# Adds files/android-compat.h (stand-ins for libc functions Android 7 lacks) to every
-# compile of the current recipe.
-use_android_compat() {
-  export CPPFLAGS="$CPPFLAGS -include $HERE/files/android-compat.h"
-}
+# Compiler flag that adds files/android-compat.h (stand-ins for libc functions Android 7
+# lacks). Use it for compiling only (make CC="$CC $ANDROID_COMPAT"), never for configure:
+# configure's function checks declare functions in ways that clash with the header.
+ANDROID_COMPAT="-include $HERE/files/android-compat.h"
 
 # Downloads SRC_URL (cached in $WORK/sources), checks SRC_SHA256 and unpacks it into a
 # clean $WORK/build/$NAME, then changes into the source folder.

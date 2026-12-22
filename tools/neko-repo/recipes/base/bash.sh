@@ -9,7 +9,6 @@ SRC_SHA256=0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba
 
 build() {
   fetch_source
-  use_android_compat
   CPPFLAGS="$CPPFLAGS -DSYS_BASHRC='\"$NEKO_PREFIX/etc/bash.bashrc\"' -DSYS_BASH_LOGOUT='\"$NEKO_PREFIX/etc/bash.bash_logout\"'"
   CPPFLAGS="$CPPFLAGS -DDEFAULT_PATH_VALUE='\"$NEKO_PREFIX/bin:/system/bin:/system/xbin\"'"
   CPPFLAGS="$CPPFLAGS -DSTANDARD_UTILS_PATH='\"$NEKO_PREFIX/bin:/system/bin:/system/xbin\"'"
@@ -25,8 +24,8 @@ build() {
     bash_cv_dev_fd=standard bash_cv_dev_stdin=present bash_cv_func_ctype_nonascii=no \
     bash_cv_wcwidth_broken=no bash_cv_printf_a_format=yes bash_cv_must_reinstall_sighandlers=no \
     bash_cv_func_strcoll_broken=no bash_cv_fnmatch_equiv_fallback=yes
-  make -j"$(nproc)"
-  make install DESTDIR="$DEST"
+  make -j"$(nproc)" CC="$CC $ANDROID_COMPAT"
+  make install DESTDIR="$DEST" CC="$CC $ANDROID_COMPAT"
   rm -rf "$DEST$NEKO_PREFIX/bin/bashbug" "$DEST$NEKO_PREFIX/lib/bash" "$DEST$NEKO_PREFIX/share/locale"
   mkdir -p "$DEST$NEKO_PREFIX/etc"
   cp "$HERE/files/bash.bashrc" "$DEST$NEKO_PREFIX/etc/bash.bashrc"

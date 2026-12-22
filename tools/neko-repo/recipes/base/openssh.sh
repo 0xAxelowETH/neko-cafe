@@ -23,7 +23,6 @@ static inline struct passwd *neko_getpwuid(uid_t uid) {
 }
 #define getpwuid neko_getpwuid
 H
-  export CPPFLAGS="$CPPFLAGS -include $PWD/neko_pw.h"
   configure_android --sysconfdir="$NEKO_PREFIX/etc/ssh" --with-ssl-dir="$DEV" --with-zlib \
     --without-pam --without-selinux --without-kerberos5 --without-libedit \
     --without-security-key-builtin --disable-strip --disable-lastlog --disable-utmp \
@@ -32,7 +31,8 @@ H
     --with-default-path="$NEKO_PREFIX/bin:/system/bin" \
     ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes
   local tools=(ssh scp sftp ssh-keygen ssh-agent ssh-add ssh-keyscan)
-  make -j"$(nproc)" "${tools[@]}"
+  # Both headers are added when compiling only (configure's checks clash with them).
+  make -j"$(nproc)" CC="$CC $ANDROID_COMPAT -include $PWD/neko_pw.h" "${tools[@]}"
   local root="$DEST$NEKO_PREFIX"
   mkdir -p "$root/bin" "$root/etc/ssh"
   cp "${tools[@]}" "$root/bin/"

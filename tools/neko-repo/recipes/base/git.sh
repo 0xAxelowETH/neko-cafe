@@ -9,12 +9,11 @@ SRC_SHA256=3cd8fee86f69a949cb610fee8cd9264e6873d07fa58411f6060b3d62729ed7c5
 
 build() {
   fetch_source
-  use_android_compat
   # Android's libc already contains pthread and clock functions (no -lpthread / -lrt), and
   # iconv only exists from Android 9.
   local opts=(
     prefix="$NEKO_PREFIX" CC="$CC" AR="$AR" RANLIB="$RANLIB"
-    CFLAGS="$CFLAGS $CPPFLAGS" LDFLAGS="$LDFLAGS"
+    CFLAGS="$CFLAGS $CPPFLAGS $ANDROID_COMPAT" LDFLAGS="$LDFLAGS"
     uname_S=Linux uname_M="$ARCH" uname_O=Android
     PTHREAD_LIBS= NEEDS_LIBRT= NO_ICONV=YesPlease NO_GETTEXT=YesPlease NO_TCLTK=YesPlease
     NO_PERL=YesPlease NO_PYTHON=YesPlease NO_EXPAT=YesPlease

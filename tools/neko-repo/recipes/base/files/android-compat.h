@@ -39,6 +39,17 @@ static inline char *neko_nl_langinfo(nl_item item) { (void) item; return (char *
 #define nl_langinfo neko_nl_langinfo
 #endif
 
+/* getdtablesize() does not exist on Android: the limit on open files. */
+#include <limits.h>
+#include <sys/resource.h>
+static inline int neko_getdtablesize(void) {
+  struct rlimit r;
+  if (getrlimit(RLIMIT_NOFILE, &r) == 0 && r.rlim_cur != RLIM_INFINITY && r.rlim_cur < INT_MAX)
+    return (int) r.rlim_cur;
+  return 1024;
+}
+#define getdtablesize neko_getdtablesize
+
 /* Thread cancellation does not exist on Android at all. */
 #ifndef PTHREAD_CANCEL_DISABLE
 #define PTHREAD_CANCEL_ENABLE 0
