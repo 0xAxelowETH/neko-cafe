@@ -13,7 +13,10 @@ import android.view.MotionEvent
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Two rows of keys missing from phone keyboards: ESC, TAB, CTRL, ALT, arrows, etc. */
+/**
+ * Rows of keys missing from phone keyboards: ESC, TAB, CTRL, ALT, arrows, etc.
+ * The keys can be changed in Settings ([setRows]).
+ */
 class ExtraKeysView(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
 
     fun interface Listener {
@@ -27,17 +30,30 @@ class ExtraKeysView(context: Context, attrs: AttributeSet? = null) : LinearLayou
     private val modifierButtons = HashMap<String, TextView>()
     private val repeatHandler = Handler(Looper.getMainLooper())
 
-    private val layoutRows = arrayOf(
-        arrayOf("ESC", "/", "-", "HOME", "↑", "END", "PGUP"),
-        arrayOf("TAB", "CTRL", "ALT", "←", "↓", "→", "PGDN"),
-    )
-    private val repeatable = setOf("↑", "↓", "←", "→", "PGUP", "PGDN", "/", "-")
+    private val repeatable = setOf("↑", "↓", "←", "→", "PGUP", "PGDN", "/", "-", "DEL", "BKSP")
+    private var rows: List<List<String>> = emptyList()
 
     init {
         orientation = VERTICAL
         setBackgroundColor(CafeColors.ROAST)
+        setRows(
+            listOf(
+                listOf("ESC", "/", "-", "HOME", "↑", "END", "PGUP"),
+                listOf("TAB", "CTRL", "ALT", "←", "↓", "→", "PGDN"),
+            )
+        )
+    }
+
+    /** Shows these rows of keys (the names of special keys are listed in the usage guide). */
+    fun setRows(newRows: List<List<String>>) {
+        if (newRows == rows) return
+        rows = newRows
+        removeAllViews()
+        modifierButtons.clear()
+        ctrlOn = false
+        altOn = false
         val rowHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 38f, resources.displayMetrics).toInt()
-        for (row in layoutRows) {
+        for (row in rows) {
             val rowLayout = LinearLayout(context).apply { orientation = HORIZONTAL }
             for (key in row) rowLayout.addView(createButton(key), LayoutParams(0, rowHeight, 1f))
             addView(rowLayout, LayoutParams(LayoutParams.MATCH_PARENT, rowHeight))
@@ -50,7 +66,8 @@ class ExtraKeysView(context: Context, attrs: AttributeSet? = null) : LinearLayou
             text = key
             gravity = Gravity.CENTER
             setTextColor(CafeColors.CREAM)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (key.length > 4) 11f else 14f)
+            contentDescription = key
         }
         if (key == "CTRL" || key == "ALT") modifierButtons[key] = tv
 

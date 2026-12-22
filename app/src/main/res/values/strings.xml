@@ -3,4 +3,9 @@
     <string name="app_name">Neko Cafe</string>
     <string name="new_session">New session</string>
     <string name="new_session_symbol" translatable="false">+</string>
+    <string name="menu">Menu</string>
+    <string name="menu_symbol" translatable="false">☰</string>
+    <string name="widget_name">Neko Cafe scripts</string>
+    <string name="widget_description">Run your scripts from ~/.shortcuts with one tap</string>
+    <string name="widget_empty">No scripts yet. Put them in ~/.shortcuts</string>
 </resources>

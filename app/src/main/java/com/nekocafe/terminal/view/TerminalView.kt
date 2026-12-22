@@ -49,6 +49,8 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
         /** Reads (and resets) the CTRL state of the extra keys row. */
         fun readCtrl(): Boolean
         fun readAlt(): Boolean
+        /** A link (http/https URL) on the screen was tapped. */
+        fun onLinkTapped(url: String) {}
     }
 
     var listener: Listener? = null
@@ -99,6 +101,15 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
 
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
+
+    /** The font for the terminal text (monospace). */
+    fun setFont(typeface: Typeface) {
+        textPaint.typeface = typeface
+        applyTextSize(textPaint.textSize)
+    }
+
+    /** Makes the text bigger (> 1) or smaller (< 1), like pinch-to-zoom. */
+    fun zoomBy(factor: Float) = applyTextSize(textPaint.textSize * factor)
 
     fun applyTextSize(px: Float) {
         textPaint.textSize = px.coerceIn(minTextSize, maxTextSize)
@@ -210,8 +221,8 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
             bg = Palette.CURSOR
             fg = Palette.BG
         } else if (selected) {
-            bg = CafeColors.SELECTION
-            fg = CafeColors.CREAM
+            bg = Palette.SELECTION
+            fg = Palette.SELECTION_FG
         }
         if (attr and TextStyle.DIM != 0) fg = Palette.dim(fg)
         if (attr and TextStyle.HIDDEN != 0) fg = bg
@@ -296,6 +307,13 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
         override fun onDown(e: MotionEvent): Boolean = true
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
+            if (!selection.active) {
+                val url = linkAt(e.x, e.y)
+                if (url != null) {
+                    listener?.onLinkTapped(url)
+                    return true
+                }
+            }
             performClick()
             return true
         }
@@ -361,6 +379,34 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
     fun showKeyboard() {
         val imm = context.getSystemService(InputMethodManager::class.java)
         imm?.showSoftInput(this, 0)
+    }
+
+    // ------------------------------------------------------------------
+    // Links
+    // ------------------------------------------------------------------
+
+    /** The URL shown at a point of the screen, if any (one screen line; no wrapped URLs). */
+    private fun linkAt(x: Float, y: Float): String? {
+        val emu = session?.emulator ?: return null
+        val row = floor(y / lineHeight).toInt() + topRow
+        if (row < -emu.screen.history.size || row >= emu.rows) return null
+        val col = (x / charWidth).toInt()
+        val line = emu.screen.externalLine(row)
+        val text = StringBuilder()
+        val columnOf = ArrayList<Int>()
+        for (c in 0 until min(emu.columns, line.size)) {
+            val before = text.length
+            line.appendCell(text, c)
+            repeat(text.length - before) { columnOf.add(c) }
+        }
+        for (m in URL_PATTERN.findAll(text)) {
+            val url = m.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"')
+            if (url.length < 10) continue
+            val first = columnOf[m.range.first]
+            val last = columnOf[m.range.first + url.length - 1]
+            if (col in first..last) return url
+        }
+        return null
     }
 
     // ------------------------------------------------------------------
@@ -707,5 +753,6 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
         private const val MENU_PASTE = 2
         private const val MENU_SELECT_ALL = 3
         private const val MENU_MORE = 4
+        private val URL_PATTERN = Regex("""https?://[^\s<>"'`]+""")
     }
 }

@@ -2,11 +2,38 @@ package com.nekocafe.terminal.view
 
 import com.nekocafe.terminal.emulator.TextStyle
 
-/** xterm 256-color palette. */
+/** xterm 256-color palette, with the default colors of the chosen theme. */
 object Palette {
-    val FG = CafeColors.CREAM
-    val BG = CafeColors.ESPRESSO
-    val CURSOR = CafeColors.GINGER
+    var FG = CafeColors.CREAM
+        private set
+    var BG = CafeColors.ESPRESSO
+        private set
+    var CURSOR = CafeColors.GINGER
+        private set
+    /** Background of selected text. */
+    var SELECTION = CafeColors.SELECTION
+        private set
+    /** Text color of selected text. */
+    var SELECTION_FG = CafeColors.CREAM
+        private set
+
+    /** Themes: "espresso" (dark, default), "latte" (light), "midnight" (high contrast). */
+    fun applyTheme(theme: String) {
+        when (theme) {
+            "latte" -> {
+                FG = 0xFF3B2A20.toInt(); BG = 0xFFF6EEE3.toInt(); CURSOR = 0xFFD9772B.toInt()
+                SELECTION = 0xFFE8C9A8.toInt(); SELECTION_FG = 0xFF2A1F1A.toInt()
+            }
+            "midnight" -> {
+                FG = 0xFFFFFFFF.toInt(); BG = 0xFF000000.toInt(); CURSOR = 0xFFFFB347.toInt()
+                SELECTION = 0xFF5A4A00.toInt(); SELECTION_FG = 0xFFFFFFFF.toInt()
+            }
+            else -> {
+                FG = CafeColors.CREAM; BG = CafeColors.ESPRESSO; CURSOR = CafeColors.GINGER
+                SELECTION = CafeColors.SELECTION; SELECTION_FG = CafeColors.CREAM
+            }
+        }
+    }
 
     private val colors = IntArray(256)
 

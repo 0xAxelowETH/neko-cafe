@@ -137,6 +137,7 @@ check "back to the official source" neko source "$DEFAULT_SOURCE"
 # ---------------------------------------------------------------- phone features (bridge)
 section "Phone features (neko open, copy, storage, ...)"
 expect "the app answers" "Copied" sh -c 'neko copy "neko-clip-$$" && echo Copied'
+check "neko notify" neko notify -t "Device test" "Notifications work"
 clip=$(neko paste 2>&1)
 case "$clip" in
   neko-clip-*) ok "clipboard round trip" ;;
@@ -200,6 +201,13 @@ process.exit(r.status === 0 ? 0 : 1);'
   expect "child_process can run /usr/bin/env" "spawn-ok" node -e "$SPAWN_JS" /usr/bin/env echo spawn-ok
   expect "child_process can run a #!/usr/bin/env node script" "node-script-ok" node -e "$SPAWN_JS" "$TMPDIR/t-node" z
   expect "child_process can run /system/bin/env" "system-ok" node -e "$SPAWN_JS" /system/bin/env echo system-ok
+  # ES modules (most AI agents are written as ES modules).
+  printf 'import os from "node:os";\nawait Promise.resolve();\nconsole.log("esm-ok", typeof os.cpus);\n' > "$TMPDIR/t-esm.mjs"
+  expect "ES module with top-level await" "esm-ok function" node "$TMPDIR/t-esm.mjs"
+  expect "dynamic import()" "dyn-ok" node -e 'import("node:path").then(m => console.log("dyn-ok", typeof m.join))'
+  expect "JS writes to stderr" "stderr-ok" node -e 'process.stderr.write("stderr-ok\n")'
+  expect "uncaught errors are printed" "boom-cjs" sh -c 'node -e "throw new Error(\"boom-cjs\")" 2>&1; true'
+  expect "uncaught ES module errors are printed" "boom-esm" sh -c 'node --input-type=module -e "throw new Error(\"boom-esm\")" 2>&1; true'
   expect "HTTPS from node (fetch)" "200" node -e 'fetch("https://registry.npmjs.org/semver").then(r => console.log(r.status)).catch(e => { console.error(e); process.exit(1) })'
   expect "npm install -g (pure JS package)" "added" npm install -g semver --no-fund --no-audit
   expect "npm global command runs" "1.2.3" semver 1.2.3
@@ -226,7 +234,18 @@ if [ $node_ready -eq 1 ]; then
     esac
     bin=$(command -v "$2")
     real=$(readlink -f "$bin" 2>/dev/null)
-    diag=$(node --trace-uncaught --trace-exit "$real" --version 2>&1 | tail -n 20)
+    # The hook prints every way the process can end, also in child processes it starts.
+    cat > "$TMPDIR/exit-hook.cjs" <<'HOOK'
+const fs = require("fs");
+const log = (...a) => { try { fs.writeSync(1, "[hook " + process.pid + "] " + a.join(" ") + "\n"); } catch {} };
+process.on("uncaughtExceptionMonitor", (e, origin) => log("uncaught", origin, (e && e.stack) || e));
+process.on("unhandledRejection", (r) => { log("unhandled rejection", (r && r.stack) || r); process.exitCode = 1; });
+const realExit = process.exit;
+process.exit = function (code) { log("process.exit(" + code + ")", new Error("from").stack); return realExit.apply(this, arguments); };
+process.on("exit", (code) => log("exit event, code", code));
+log("start", process.argv.slice(1).join(" "));
+HOOK
+    diag=$(NODE_OPTIONS="--require $TMPDIR/exit-hook.cjs" node --trace-uncaught "$real" --version 2>&1 | tail -n 60)
     bad "$2 runs" "exit $code: $out
 bin: $bin -> $real
 direct run: $diag"
@@ -234,8 +253,14 @@ direct run: $diag"
   expect "neko agent lists the agents" "gemini" neko agent
   agent_test gemini gemini "."
   agent_test claude claude "Claude Code"
-  agent_test codex codex "codex"
-  for a in gemini claude codex; do neko agent remove "$a" > /dev/null 2>&1; done
+  out=$(neko agent add codex 2>&1)
+  code=$?
+  case "$out" in
+    *"not available on Android"*) [ $code -ne 0 ] && ok "codex is refused with a reason" || bad "codex is refused with a reason" "exit 0: $out" ;;
+    *) bad "codex is refused with a reason" "exit $code: $out" ;;
+  esac
+  expect "Claude Code's self-updater is off" "1" sh -c 'echo "$DISABLE_AUTOUPDATER"'
+  for a in gemini claude; do neko agent remove "$a" > /dev/null 2>&1; done
   pkg uninstall nodejs > /dev/null 2>&1
 else
   skipped "AI agents (Node.js is not on the menu for $(uname -m))"
@@ -359,7 +384,7 @@ else
 fi
 rm -rf "$ARMP" "$TMPDIR/arm.log"
 
-rm -rf "$TMPDIR/t-env" "$TMPDIR/t-bin" "$TMPDIR/t-s" "$TMPDIR/t-node" "$TMPDIR/proj"
+rm -rf "$TMPDIR/t-env" "$TMPDIR/t-bin" "$TMPDIR/t-s" "$TMPDIR/t-node" "$TMPDIR/t-esm.mjs" "$TMPDIR/exit-hook.cjs" "$TMPDIR/proj"
 echo
 echo "Result: $pass passed, $fail failed, $skip skipped"
 [ $fail -eq 0 ]

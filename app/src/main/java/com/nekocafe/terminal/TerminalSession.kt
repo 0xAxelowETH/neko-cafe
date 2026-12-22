@@ -25,7 +25,15 @@ class TerminalSession(
         fun onTextChanged(session: TerminalSession)
         fun onTitleChanged(session: TerminalSession)
         fun onSessionFinished(session: TerminalSession)
+        /** The program rang the bell (BEL). */
+        fun onBell(session: TerminalSession) {}
     }
+
+    /** A name the user gave this session (tab long-press → Rename); overrides [title]. */
+    var customTitle: String? = null
+
+    /** Typed into the shell as soon as it starts (e.g. "pkg install -y python\r"). */
+    var initialInput: String? = null
 
     var emulator: TerminalEmulator? = null
         private set
@@ -42,7 +50,8 @@ class TerminalSession(
     private val writer = Executors.newSingleThreadExecutor()
 
     val title: String
-        get() = emulator?.title?.takeIf { it.isNotBlank() } ?: config.args.firstOrNull() ?: "sh"
+        get() = customTitle?.takeIf { it.isNotBlank() }
+            ?: emulator?.title?.takeIf { it.isNotBlank() } ?: config.args.firstOrNull() ?: "sh"
 
     fun updateSize(cols: Int, rows: Int) {
         val emu = emulator
@@ -57,6 +66,7 @@ class TerminalSession(
     private fun start(cols: Int, rows: Int) {
         val emu = TerminalEmulator(cols, rows) { bytes -> write(bytes) }
         emu.onTitleChanged = { client.onTitleChanged(this) }
+        emu.onBell = { client.onBell(this) }
         emulator = emu
         emu.appendText(config.motd)
 
@@ -80,6 +90,8 @@ class TerminalSession(
             client.onTextChanged(this)
         })
         pump.start("TermReader-$id")
+        initialInput?.let { write(it) }
+        initialInput = null
         Thread({
             val code = Pty.waitFor(pid)
             // Let the last output reach the screen before the "[Process completed]" line.

@@ -57,6 +57,7 @@ class TerminalService : Service() {
     }
 
     /** Keeps the CPU running with the screen off (for long jobs), or lets it sleep again. */
+    @android.annotation.SuppressLint("Wakelock") // released in setWakeLock(false) and onDestroy
     fun setWakeLock(on: Boolean) {
         if (on && wakeLock == null) {
             val pm = getSystemService(PowerManager::class.java)
@@ -105,6 +106,39 @@ class TerminalService : Service() {
             if (!isRunning) return
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.notify(NOTIFICATION_ID, buildNotification(context))
+        }
+
+        private const val NOTIFY_CHANNEL_ID = "notify"
+        private var notifyCounter = 100
+
+        /** `neko notify`: a notification from a command (e.g. "build finished"). */
+        fun postUserNotification(context: Context, title: String, text: String) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.createNotificationChannel(
+                    NotificationChannel(NOTIFY_CHANNEL_ID, "Messages from commands (neko notify)", NotificationManager.IMPORTANCE_DEFAULT),
+                )
+            }
+            val open = PendingIntent.getActivity(
+                context, 3, Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(context, NOTIFY_CHANNEL_ID)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(context).setDefaults(Notification.DEFAULT_SOUND or Notification.DEFAULT_VIBRATE)
+            }
+            nm.notify(
+                notifyCounter++,
+                builder.setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setStyle(Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build(),
+            )
         }
 
         private fun createChannel(context: Context) {

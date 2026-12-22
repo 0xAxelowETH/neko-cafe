@@ -60,4 +60,43 @@ status=${PIPESTATUS[0]}
 grep -q '^Result: ' "$OUT/device-tests.txt" || { echo "The tests did not run to the end." >&2; status=1; }
 
 adb exec-out screencap -p > "$OUT/screen.png" 2>/dev/null || true
+
+echo "== App screens and Share" | tee -a "$OUT/device-tests.txt"
+ui_ok=0 ui_bad=0
+ui_result() { # ui_result <name> <0|1> [details]
+  if [ "$2" -eq 0 ]; then ui_ok=$((ui_ok + 1)); echo "PASS  $1"; else ui_bad=$((ui_bad + 1)); echo "FAIL  $1"; [ -n "${3:-}" ] && echo "        $3"; fi
+}
+crashed() { adb logcat -d -b crash 2>/dev/null | grep -q "Process: $PKG"; }
+adb logcat -b crash -c 2>/dev/null || true
+{
+  # Each screen opens (started as the app itself: they are not exported) and does not crash.
+  for screen in SettingsActivity AgentsActivity PackagesActivity AboutActivity ScriptsActivity; do
+    out=$(adb shell "run-as $PKG am start -W -n $PKG/.$screen" 2>&1)
+    sleep 2
+    adb exec-out screencap -p > "$OUT/$screen.png" 2>/dev/null || true
+    if crashed; then
+      ui_result "$screen opens" 1 "$(adb logcat -d -b crash | tail -n 20 | tr '\n' ' ')"
+    else
+      case "$out" in
+        *Error*|*Exception*|*"Permission Denial"*) ui_result "$screen opens" 1 "$out" ;;
+        *) ui_result "$screen opens" 0 ;;
+      esac
+    fi
+    adb shell input keyevent 4 # back
+    sleep 1
+  done
+
+  # Share -> Neko Cafe saves text in ~/downloads.
+  adb shell am start -W -n "$PKG/.ReceiveActivity" -a android.intent.action.SEND -t text/plain \
+    --es android.intent.extra.TEXT "shared-from-another-app" > /dev/null 2>&1
+  sleep 3
+  if asapp "cat files/home/downloads/shared-*.txt" 2>/dev/null | grep -q "shared-from-another-app"; then
+    ui_result "Share text into ~/downloads" 0
+  else
+    ui_result "Share text into ~/downloads" 1 "$(asapp "ls -la files/home/downloads" 2>&1)"
+  fi
+  crashed && ui_result "no crashes" 1 "$(adb logcat -d -b crash | tail -n 30 | tr '\n' ' ')" || ui_result "no crashes" 0
+  echo "Screens: $ui_ok passed, $ui_bad failed"
+} 2>&1 | tr -d '\r' | tee -a "$OUT/device-tests.txt"
+grep -q '^Screens: [0-9]* passed, 0 failed' "$OUT/device-tests.txt" || status=1
 exit "$status"

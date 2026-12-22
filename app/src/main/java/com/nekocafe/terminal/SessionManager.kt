@@ -14,7 +14,11 @@ object SessionManager {
         fun onSessionFinished(session: TerminalSession)
         fun onSessionsChanged()
         fun onExitRequested()
+        fun onBell(session: TerminalSession) {}
     }
+
+    /** A session another screen (Agents, Packages, a shortcut) wants shown next. */
+    var pendingSwitch: TerminalSession? = null
 
     var listener: Listener? = null
     val sessions = ArrayList<TerminalSession>()
@@ -33,6 +37,10 @@ object SessionManager {
         override fun onSessionFinished(session: TerminalSession) {
             listener?.onSessionFinished(session)
         }
+
+        override fun onBell(session: TerminalSession) {
+            listener?.onBell(session)
+        }
     }
 
     fun createSession(context: Context): TerminalSession {
@@ -41,6 +49,18 @@ object SessionManager {
         sessions.add(session)
         listener?.onSessionsChanged()
         appContext?.let { TerminalService.refresh(it) }
+        return session
+    }
+
+    /**
+     * Opens a new session that runs [command] in its shell, to be shown when the terminal
+     * screen comes back (the command stays visible, so the user sees what happens).
+     */
+    fun runInNewSession(context: Context, command: String, name: String? = null): TerminalSession {
+        val session = createSession(context)
+        session.initialInput = command + "\r"
+        session.customTitle = name
+        pendingSwitch = session
         return session
     }
 

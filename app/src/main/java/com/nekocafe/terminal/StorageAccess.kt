@@ -33,6 +33,8 @@ object StorageAccess {
     val usesSettingsScreen: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     /** The settings screen where the user turns on "All files access" for Neko Cafe. */
+    // @RequiresApi would need a support library; callers check usesSettingsScreen / SDK_INT.
+    @android.annotation.SuppressLint("UseRequiresApi")
     @android.annotation.TargetApi(Build.VERSION_CODES.R)
     fun settingsIntent(context: Context): Intent =
         Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))

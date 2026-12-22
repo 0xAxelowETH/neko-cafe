@@ -15,6 +15,8 @@
         tools:ignore="ScopedStorage" />
     <!-- "Stay awake" in the notification and neko wake-lock -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The terminal bell (Settings → Bell → Vibrate) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- neko battery: asks the user to let sessions run in the background -->
     <uses-permission
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
@@ -23,6 +25,7 @@
     <application
         android:allowBackup="false"
         android:requestLegacyExternalStorage="true"
+        android:resizeableActivity="true"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.NekoCafe">
@@ -38,6 +41,71 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="Settings" />
+        <activity
+            android:name=".AgentsActivity"
+            android:exported="false"
+            android:label="AI agents"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".PackagesActivity"
+            android:exported="false"
+            android:label="Packages"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+        <activity
+            android:name=".AboutActivity"
+            android:exported="false"
+            android:label="About" />
+        <activity
+            android:name=".ScriptsActivity"
+            android:exported="false"
+            android:label="Scripts" />
+
+        <!-- Runs a script from ~/.shortcuts: started only by this app's widget and pinned shortcuts. -->
+        <activity
+            android:name=".RunScriptActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- "Share → Neko Cafe": saves the shared files or text in ~/downloads (runs nothing). -->
+        <activity
+            android:name=".ReceiveActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".ScriptsWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/scripts_widget" />
+        </receiver>
+
+        <service
+            android:name=".ScriptsWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
 
         <service
             android:name=".TerminalService"

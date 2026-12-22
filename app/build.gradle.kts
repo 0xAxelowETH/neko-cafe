@@ -92,6 +92,8 @@ android {
 
     lint {
         disable += "ExpiredTargetSdkVersion"
+        // The app is English-only by design, and its screens are built from code.
+        disable += "SetTextI18n"
         abortOnError = false
     }
 }

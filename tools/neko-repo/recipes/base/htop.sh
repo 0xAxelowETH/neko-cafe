@@ -12,7 +12,8 @@ build() {
   configure_android --enable-unicode --disable-unwind --disable-capabilities \
     --disable-delayacct --disable-sensors --disable-hwloc \
     HTOP_NCURSESW_CONFIG_SCRIPT=false \
-    LIBS="-lncursesw" ac_cv_lib_ncursesw_addnwstr=yes
+    LIBS="-lncursesw" ac_cv_lib_ncursesw_addnwstr=yes \
+    ac_cv_header_execinfo_h=no ac_cv_search_backtrace=no # backtrace() is Android 13+ only
   # strchrnul is only declared with _GNU_SOURCE on Android.
   make -j"$(nproc)" CC="$CC $ANDROID_COMPAT -D_GNU_SOURCE"
   make install DESTDIR="$DEST"

@@ -110,6 +110,12 @@ class BridgeServer(private val service: TerminalService) {
             "wake-unlock" -> onMain { service.setWakeLock(false); OK to "Wake lock released." }
             "battery" -> battery()
             "agent-key" -> agentKey(args)
+            "notify" -> onMain {
+                val title = args.getOrNull(0)?.take(200)?.ifBlank { null } ?: "Neko Cafe"
+                val text = args.getOrNull(1)?.take(2000) ?: ""
+                TerminalService.postUserNotification(context, title, text)
+                OK to ""
+            }
             else -> FAILED to "unknown request '${request[0]}' (is the app up to date?)"
         }
     }

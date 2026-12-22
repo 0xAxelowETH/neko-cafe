@@ -3,8 +3,8 @@
 A practical guide to the terminal: sessions, the keyboard, installing software and
 running everyday command-line tools.
 
-> Neko Cafe is young. Sections marked **(planned)** describe features that are not in the
-> app yet; they are listed so you know what to expect. DYOR: check what you install.
+> DYOR (Do Your Own Research): check what you install and what a script does before you
+> run it.
 
 ## 1. First steps
 
@@ -20,11 +20,71 @@ home folder.
 | Paste                          | Long-press, then **Paste**                             |
 | New session                    | Tap **+** in the tab bar                               |
 | Switch session                 | Tap its tab                                            |
-| Close a session                | Long-press its tab, or type `exit`                     |
+| Rename or close a session      | Long-press its tab                                     |
+| Open a link in the output      | Tap it, then **Open** or **Copy**                      |
+| Menu (Packages, AI agents, …)  | Tap **☰** in the tab bar, or long-press the terminal   |
 
 The extra keys rows above the keyboard have **ESC**, **TAB**, **CTRL**, **ALT**, the arrows,
 **HOME**/**END**, **PGUP**/**PGDN**, `/` and `-`. Tap **CTRL** and then a letter for a control key: CTRL then `c` stops the
 running program, CTRL then `d` ends input (and closes the shell at an empty prompt).
+
+The first time you open the app, a welcome card offers to install Python and git, link
+your phone's storage, or add an AI agent.
+
+### The app's screens
+
+The **☰** menu opens these screens:
+
+| Screen                  | What you can do there                                                          |
+|-------------------------|--------------------------------------------------------------------------------|
+| **Packages**            | Search the menu, install, update or remove with one tap                         |
+| **AI agents**           | Install an agent, save its key, get a key, start it, add your own from npm     |
+| **Scripts & shortcuts** | Run scripts from `~/.shortcuts`, or pin them to the home screen                |
+| **Settings**            | Theme, font, bell, keep the screen on, extra keys, backup and restore          |
+| **About**               | Version, links, report a problem, privacy, licenses, the signing certificate  |
+
+Installing and starting from these screens happens in a new session, so you see every
+command that runs.
+
+### Settings
+
+| Setting             | Choices                                                                       |
+|---------------------|-------------------------------------------------------------------------------|
+| Theme               | Espresso (dark coffee), Latte (light), Midnight (high contrast)               |
+| Font                | JetBrains Mono (included) or the system's monospace font                      |
+| Text size           | Pinch to zoom; reset it here                                                  |
+| Keep the screen on  | While the terminal is open                                                    |
+| Bell                | Vibrate, beep or nothing when a program rings the bell                        |
+| Extra keys          | Show or hide them, and choose your own keys (below)                           |
+| Backup              | Save `~` and your package list to a file; restore it (also on a new phone)    |
+
+**Your own extra keys.** One row per line (up to 3 rows of 12 keys), keys separated by
+spaces. Special names: `ESC TAB CTRL ALT HOME END PGUP PGDN DEL INS BKSP ENTER SPACE PASTE
+F1`…`F12 ↑ ↓ ← →`. Anything else is typed as text, for example:
+
+```text
+ESC | ~ / - HOME ↑ END PGUP
+TAB CTRL ALT { } ← ↓ → PGDN
+```
+
+**Backup and restore.** Settings → Backup asks where to save a `.tar.gz` file (Google
+Drive, Downloads, …). It holds your home folder (without caches) and the names of your
+installed packages; saved API keys are never included. Restoring puts the files back in
+`~` and offers to install the same packages again.
+
+### Keyboard shortcuts (hardware keyboard)
+
+| Keys                        | Does                         |
+|-----------------------------|------------------------------|
+| Ctrl+Shift+T                | New session                  |
+| Ctrl+Shift+W                | Close the session            |
+| Ctrl+Shift+V / C            | Paste / copy all text        |
+| Ctrl+Shift+← / → (or Tab)   | Previous / next session      |
+| Ctrl+Shift+= / -            | Bigger / smaller text        |
+| Ctrl+Shift+M                | The menu                     |
+
+Neko Cafe also works on tablets, foldables and in split screen; the terminal resizes as
+the window does.
 
 ## 2. Installing software with `pkg`
 
@@ -282,8 +342,26 @@ These commands ask the app to do things only an app can do:
 | `neko paste`                    | Prints the clipboard: `neko paste > notes.txt`               |
 | `neko wake-lock`                | Keeps running with the screen off; `neko wake-unlock` stops  |
 | `neko battery`                  | Asks Android not to stop Neko Cafe in the background         |
+| `neko notify [-t title] <text>` | Shows a notification: `make; neko notify "Build done"`       |
 
 Files you open or share are given to the other app read-only, one at a time.
+
+**From other apps.** Choose **Share → Neko Cafe** in any app to save the file (or text)
+in `~/downloads`. Nothing is run; you decide what to do with it.
+
+**Scripts on the home screen.** Put scripts in `~/.shortcuts` and run them with one tap
+from **☰ → Scripts & shortcuts**, from a pinned home-screen shortcut, or from the
+**Neko Cafe scripts** widget (long-press the home screen → Widgets):
+
+```sh
+mkdir -p ~/.shortcuts
+cat > ~/.shortcuts/sync-notes <<'EOF2'
+#!/system/bin/sh
+cd ~/notes && git pull && git push
+neko notify "Notes synced"
+EOF2
+chmod +x ~/.shortcuts/sync-notes
+```
 
 **Long jobs.** Android may pause apps in the background. For a long build or download, run
 `neko wake-lock` (or tap **Stay awake** in the notification) and, if the job still stops,
@@ -307,7 +385,26 @@ Then open a **new session** (tap **+**) and start the agent, for example `gemini
 |----------|-----------------------------|---------------------|---------------------------|
 | `gemini` | Gemini CLI by Google        | `GEMINI_API_KEY`    | Google AI Studio          |
 | `claude` | Claude Code by Anthropic    | `ANTHROPIC_API_KEY` | Anthropic Console         |
-| `codex`  | Codex CLI by OpenAI         | `OPENAI_API_KEY`    | OpenAI Platform           |
+
+The **AI agents** screen (☰ menu) does the same with buttons, including **Get a key**,
+which opens the provider's key page.
+
+What to know about each agent on Android:
+
+- **Gemini CLI** installs the latest version from npm.
+- **Claude Code** is installed at **version 2.1.112**: newer versions are native programs
+  built only for Linux, macOS and Windows, and Anthropic publishes no Android build. 2.1.112
+  is the last version that runs on Node.js. Its self-updater is turned off
+  (`DISABLE_AUTOUPDATER=1`) so it is not replaced by a version that cannot run, and it uses
+  `ripgrep` from the menu (installed with it).
+- **Codex CLI** is **not available yet**. OpenAI publishes it only as a native program for
+  Linux (musl), which cannot look up host names on Android (it needs `/etc/resolv.conf`,
+  which Android does not have), and building it for Android needs changes to many of its
+  parts. `neko agent add codex` explains this instead of installing something that
+  cannot work.
+
+After installing, `neko agent add` runs the agent once (`--version`), so "Ready" means it
+really starts on your phone; if not, it prints the error to report.
 
 Any other agent published on npm works the same way: `neko agent add <npm-package>`, then
 `neko agent key <VARIABLE_NAME>` for the variable it reads.

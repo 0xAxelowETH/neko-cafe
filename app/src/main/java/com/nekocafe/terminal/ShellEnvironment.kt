@@ -66,6 +66,11 @@ object ShellEnvironment {
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
         env["LANG"] = "en_US.UTF-8"
+        // Claude Code (neko agent add claude) is pinned to the last version that runs on
+        // Node.js; its self-updater would replace it with a native program made for Linux.
+        // It also uses ripgrep from the menu instead of a bundled one built for Linux.
+        env["DISABLE_AUTOUPDATER"] = "1"
+        env["USE_BUILTIN_RIPGREP"] = "0"
         env["SHELL"] = shell
         env["ENV"] = rc.absolutePath // read by mksh for every interactive shell
         // `neko` runs its package manager from the app's APK through app_process.

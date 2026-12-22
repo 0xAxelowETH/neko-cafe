@@ -103,6 +103,7 @@ object NekoCli {
             "wake-unlock" -> return answer(bridge("wake-unlock"))
             "battery" -> return answer(bridge("battery"))
             "agent-key" -> return agentKey(rest)
+            "notify" -> return notify(rest)
         }
 
         return when (command) {
@@ -261,6 +262,23 @@ object NekoCli {
     // ------------------------------------------------------------------
     // Requests for the app (see BridgeServer)
     // ------------------------------------------------------------------
+
+    /** neko notify [--title <title>] <text...>: a phone notification, e.g. after a long job. */
+    private fun notify(args: List<String>): Int {
+        var title = "Neko Cafe"
+        val words = ArrayList<String>()
+        var i = 0
+        while (i < args.size) {
+            if ((args[i] == "--title" || args[i] == "-t") && i + 1 < args.size) {
+                title = args[i + 1]
+                i += 2
+            } else {
+                words += args[i++]
+            }
+        }
+        val text = words.joinToString(" ").ifEmpty { "Done" }
+        return answer(bridge("notify", title, text))
+    }
 
     private fun open(args: List<String>): Int {
         val target = args.firstOrNull { !it.startsWith("-") }

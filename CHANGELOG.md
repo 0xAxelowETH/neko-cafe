@@ -5,13 +5,32 @@ All notable changes to Neko Cafe. Versions follow the app's `versionName`.
 ## [Unreleased]
 
 ### Added
-- **AI agents**: `neko agent add gemini | claude | codex` (or any npm package) and
+- **App screens** (☰ in the tab bar): Packages (install, update, remove with a tap),
+  AI agents (install, save a key, get a key, start, add your own), Scripts & shortcuts,
+  Settings and About (links, report a problem, privacy, licenses, signing certificate).
+- **Settings**: themes (Espresso, Latte, Midnight), JetBrains Mono font, bell (vibrate or
+  beep), keep the screen on, your own extra keys (F1–F12, DEL, INS, PASTE, ...), and backup
+  and restore of the home folder with the package list.
+- **Welcome card** on first start with one-tap actions.
+- Tappable links in the terminal output (Open or Copy).
+- Rename sessions (long-press a tab), and keyboard shortcuts (Ctrl+Shift+T, W, V, C, M,
+  arrows, = and -).
+- **Share → Neko Cafe** from other apps saves files or text in `~/downloads`.
+- `neko notify` shows a notification, for example when a long job ends.
+- Run scripts from `~/.shortcuts` with a home-screen widget or pinned shortcuts.
+- Works on tablets, foldables and in split screen.
+- **AI agents**: `neko agent add gemini | claude` (or any npm package) and
   `neko agent key`, which stores API keys encrypted with the Android Keystore.
+  `neko agent add` tries the agent once, so "Ready" means it really starts.
 - **Phone features**: `neko open`, `neko share`, `neko copy`, `neko paste`,
   `neko setup-storage` (`~/storage` links to Download, DCIM, ...), `neko wake-lock` /
   `wake-unlock` (also in the notification) and `neko battery`.
 - **Packages**: vim, tmux, htop, jq, fd, wget, make and libarchive (unzip, bsdtar).
 - **Signed menu**: the app checks the signature of the official menu.
+
+### Changed
+- Claude Code is installed at 2.1.112, the last version that runs on Node.js; its
+  self-updater is off. Codex CLI is listed as not available on Android yet, with the reason.
 
 ## [1.2] - 2026-12-22
 

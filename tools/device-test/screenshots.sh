@@ -35,12 +35,20 @@ shot() {
   echo "captured $1"
 }
 
+# Opens one of the app's screens (they are not exported, so it is started as the app).
+screen() {
+  adb shell "run-as $PKG am start -W -n $PKG/.$1" > /dev/null 2>&1
+}
+
 adb wait-for-device
 adb install -r "$APK" || exit 1
 adb shell settings put system screen_off_timeout 1800000
 adb shell am start -W -n "$PKG/.MainActivity" || exit 1
 wait_for usr/bin/pkg 60 || exit 1
+# The first start shows the welcome card.
 shot 01-welcome 6
+adb shell input keyevent 4 # close it
+sleep 1
 
 type_line "clear"
 type_line "neko"
@@ -48,19 +56,30 @@ shot 02-neko 3
 
 type_line "clear"
 type_line "pkg update && pkg install -y python git"
-wait_for usr/bin/git 600 || exit 1
-sleep 3
-type_line "python3 --version && git --version"
-shot 03-pkg-install 4
+if wait_for usr/bin/git 600; then
+  sleep 3
+  type_line "python3 --version && git --version"
+  shot 03-pkg-install 4
+fi
 
 type_line "clear"
-type_line "pkg install -y htop vim"
-wait_for usr/bin/vim 600 || exit 1
-sleep 2
-type_line "htop"
-shot 04-htop 4
-adb shell input text q
+type_line "pkg install -y htop"
+if wait_for usr/bin/htop 300; then
+  sleep 2
+  type_line "htop"
+  shot 04-htop 4
+  adb shell input text q
+  sleep 1
+fi
 
 type_line "clear"
 type_line "neko agent"
 shot 05-agents 6
+
+adb shell input keyevent 4 # hide the keyboard
+for s in PackagesActivity:06-packages AgentsActivity:07-agents-screen SettingsActivity:08-settings AboutActivity:09-about; do
+  screen "${s%%:*}"
+  shot "${s##*:}" 4
+  adb shell input keyevent 4
+  sleep 1
+done

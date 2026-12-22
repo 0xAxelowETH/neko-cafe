@@ -2,7 +2,7 @@
 # neko - the Neko Cafe helper command.
 # This file is reinstalled by the app on every start; edits here will be overwritten.
 
-NEKO_VERSION="1.4"
+NEKO_VERSION="1.5"
 
 c_cat=$(printf '\033[38;5;208m')
 c_cup=$(printf '\033[38;5;223m')
@@ -46,9 +46,10 @@ Phone:
   ${c_bold}setup-storage${c_off}         Link shared folders (Download, DCIM, ...) into ~/storage
   ${c_bold}wake-lock${c_off}             Keep running with the screen off (${c_bold}wake-unlock${c_off} to stop)
   ${c_bold}battery${c_off}               Ask Android not to stop sessions in the background
+  ${c_bold}notify${c_off} [-t title] <text>  Show a phone notification (make; neko notify "Build done")
 
 AI agents:
-  ${c_bold}agent${c_off}                 List agents you can add (Gemini CLI, Claude Code, Codex)
+  ${c_bold}agent${c_off}                 List agents you can add (Gemini CLI, Claude Code, ...)
   ${c_bold}agent add${c_off} <name>      Install an agent (and Node.js if needed)
   ${c_bold}agent key${c_off} <name>      Save its API key, encrypted on this phone
   ${c_bold}agent remove${c_off} <name>   Uninstall an agent
@@ -83,22 +84,27 @@ run_kitchen() {
 }
 
 # ---------------------------------------------------------------- AI agents
-# name|npm package|command|API key variable|description
-AGENTS='gemini|@google/gemini-cli|gemini|GEMINI_API_KEY|Google Gemini CLI (free tier with an AI Studio key)
-claude|@anthropic-ai/claude-code|claude|ANTHROPIC_API_KEY|Claude Code by Anthropic
-codex|@openai/codex|codex|OPENAI_API_KEY|OpenAI Codex CLI'
+# name|npm package|version|command|API key variable|menu packages it needs|description
+# A version of "-" means the agent has no build that runs on Android yet.
+#  - claude: 2.1.113 and later are native programs with no Android build; 2.1.112 is the
+#    last version that runs on Node.js (its self-updater is turned off in ShellEnvironment).
+#  - codex: its native program is built for Linux (musl), which cannot look up host names
+#    on Android (no /etc/resolv.conf), and OpenAI publishes no Android build.
+AGENTS='gemini|@google/gemini-cli|latest|gemini|GEMINI_API_KEY||Google Gemini CLI (free tier with an AI Studio key)
+claude|@anthropic-ai/claude-code|2.1.112|claude|ANTHROPIC_API_KEY|ripgrep|Claude Code by Anthropic (2.1.112, the last version that runs on Node.js)
+codex|@openai/codex|-|codex|OPENAI_API_KEY||OpenAI Codex CLI (not available on Android yet)'
 
 agent_field() { # agent_field <name> <field number>
-  printf '%s\n' "$AGENTS" | while IFS='|' read -r n p c k d; do
+  printf '%s\n' "$AGENTS" | while IFS='|' read -r n p v c k x d; do
     [ "$n" = "$1" ] || continue
-    case "$2" in 2) echo "$p" ;; 3) echo "$c" ;; 4) echo "$k" ;; 5) echo "$d" ;; esac
+    case "$2" in 2) echo "$p" ;; 3) echo "$v" ;; 4) echo "$c" ;; 5) echo "$k" ;; 6) echo "$x" ;; 7) echo "$d" ;; esac
   done
 }
 
 agent_list() {
   echo "${c_bold}AI agents${c_off} ${c_dim}(they use your own API key; add one with: neko agent add <name>)${c_off}"
   keys=$(run_kitchen_sub agent-key list 2>/dev/null)
-  printf '%s\n' "$AGENTS" | while IFS='|' read -r n p c k d; do
+  printf '%s\n' "$AGENTS" | while IFS='|' read -r n p v c k x d; do
     state=""
     command -v "$c" > /dev/null 2>&1 && state="${c_cup}[installed]${c_off}"
     printf '%s\n' "$keys" | grep -qx "$k" && state="$state ${c_dim}[key saved]${c_off}"
@@ -108,31 +114,57 @@ agent_list() {
 }
 
 agent_add() {
-  [ -n "$1" ] || { echo "Usage: neko agent add <gemini|claude|codex|npm-package>" >&2; exit 1; }
+  [ -n "$1" ] || { echo "Usage: neko agent add <gemini|claude|npm-package>" >&2; exit 1; }
   pkg_name=$(agent_field "$1" 2)
+  version=$(agent_field "$1" 3)
+  cmd=$(agent_field "$1" 4)
+  if [ "$version" = "-" ]; then
+    echo "neko: $(agent_field "$1" 7)." >&2
+    case "$1" in
+      codex) echo "  Its program is made for Linux and cannot reach the internet on Android." >&2 ;;
+    esac
+    echo "  Try ${c_bold}neko agent add gemini${c_off} or ${c_bold}neko agent add claude${c_off} instead." >&2
+    exit 1
+  fi
   if [ -z "$pkg_name" ]; then
     case "$1" in
       *[!a-zA-Z0-9@/._-]*|-*) echo "neko: '$1' is not an agent name or npm package" >&2; exit 1 ;;
     esac
     pkg_name="$1"
+    version=""
   fi
-  if ! command -v npm > /dev/null 2>&1; then
-    echo "${c_cup}Agents run on Node.js; ordering it first.${c_off}"
-    "$0" order nodejs || exit 1
+  needs=$(agent_field "$1" 6)
+  command -v npm > /dev/null 2>&1 || needs="nodejs $needs"
+  if [ -n "$needs" ]; then
+    echo "${c_cup}Ordering what it needs first: $needs${c_off}"
+    # shellcheck disable=SC2086 # a list of package names
+    "$0" order $needs || exit 1
   fi
-  echo "${c_cup}Installing $pkg_name ...${c_off}"
+  spec="$pkg_name"
+  [ -n "$version" ] && [ "$version" != "latest" ] && spec="$pkg_name@$version"
+  echo "${c_cup}Installing $spec ...${c_off}"
   # Some agents download their program in an install script, which npm 12 skips unless allowed.
-  npm install -g --no-fund --no-audit --allow-scripts="$pkg_name" "$pkg_name" ||
-    { echo "neko: npm could not install $pkg_name" >&2; exit 1; }
-  key=$(agent_field "$1" 4)
-  cmd=$(agent_field "$1" 3)
-  echo "${c_cat}=^.^=${c_off} Ready."
-  [ -n "$key" ] && echo "Next: save your API key with ${c_bold}neko agent key $1${c_off}, then open a new session and run ${c_bold}$cmd${c_off}"
+  npm install -g --no-fund --no-audit --allow-scripts="$pkg_name" "$spec" ||
+    { echo "neko: npm could not install $spec" >&2; exit 1; }
+  if [ -n "$cmd" ]; then
+    # Try it once, so "Ready" means it really starts on this phone.
+    if out=$("$cmd" --version 2>&1); then
+      echo "${c_cat}=^.^=${c_off} Ready: $cmd $(printf '%s' "$out" | head -n 1)"
+    else
+      echo "neko: $pkg_name was installed, but '$cmd --version' failed:" >&2
+      printf '%s\n' "$out" | tail -n 15 >&2
+      echo "  Please report this: https://github.com/0xAxelowETH/neko-cafe/issues" >&2
+      exit 1
+    fi
+    echo "Next: save your API key with ${c_bold}neko agent key $1${c_off}, then open a new session and run ${c_bold}$cmd${c_off}"
+  else
+    echo "${c_cat}=^.^=${c_off} Ready."
+  fi
 }
 
 agent_key() {
-  [ -n "$1" ] || { echo "Usage: neko agent key <gemini|claude|codex|VARIABLE_NAME> [--delete]" >&2; exit 1; }
-  var=$(agent_field "$1" 4)
+  [ -n "$1" ] || { echo "Usage: neko agent key <gemini|claude|VARIABLE_NAME> [--delete]" >&2; exit 1; }
+  var=$(agent_field "$1" 5)
   [ -n "$var" ] || var="$1"
   if [ "$2" = "--delete" ]; then run_kitchen agent-key delete "$var"; fi
   printf 'Paste your %s (it is not shown): ' "$var"
@@ -174,7 +206,7 @@ case "$1" in
   menu|search|order|install|remove|uninstall|list|installed|info|show|files|clean|refresh|update|upgrade|source)
     run_kitchen "$@"
     ;;
-  open|share|copy|paste|setup-storage|storage|wake-lock|wake-unlock|battery|agent-key)
+  open|share|copy|paste|setup-storage|storage|wake-lock|wake-unlock|battery|agent-key|notify)
     run_kitchen "$@"
     ;;
   agent|agents)
