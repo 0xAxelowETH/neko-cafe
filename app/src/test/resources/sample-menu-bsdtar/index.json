@@ -1,0 +1,6 @@
+{
+  "name": "BSD menu",
+  "packages": [
+    {"name":"hello-neko","version":"1.0","description":"A greeting from the barista cat (sample package)","depends":[],"files":{"all":{"url":"hello-neko-1.0-all.tar.gz","sha256":"c977bc5d333dc9cd3b1ebd98d8047bd475765069ee1c246973c121e2409403fe","size":318}}}
+  ]
+}

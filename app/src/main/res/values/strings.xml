@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Neko Cafe</string>
+    <string name="new_session">New session</string>
+    <string name="new_session_symbol" translatable="false">+</string>
+</resources>

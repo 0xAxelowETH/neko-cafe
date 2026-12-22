@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors used by XML resources. Colors drawn from code live in view/CafeColors.kt. -->
+<resources>
+    <color name="espresso">#1E1612</color>
+    <color name="roast">#2A1F1A</color>
+    <color name="ginger">#F0913A</color>
+</resources>

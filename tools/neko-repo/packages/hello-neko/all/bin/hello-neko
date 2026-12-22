@@ -1,0 +1,11 @@
+#!/system/bin/sh
+# hello-neko - sample Neko Cafe package
+name="${1:-friend}"
+printf '\033[38;5;208m'
+cat <<'CAT'
+   /\_/\
+  ( ^.^ )
+   > ^ <
+CAT
+printf '\033[0m'
+echo "Hello, $name! Your order was served by neko."

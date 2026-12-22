@@ -1,0 +1,24 @@
+# ~/.mkshrc - read by every interactive shell.
+# Feel free to customize it.
+
+_e=$(printf '\033')
+_d=$(printf '\001')
+_r=$(printf '\r')
+
+_ppwd() {
+  case "$PWD" in
+    "$HOME") printf '~' ;;
+    "$HOME"/*) printf '~%s' "${PWD#"$HOME"}" ;;
+    *) printf '%s' "$PWD" ;;
+  esac
+}
+
+# Prompt: ~/folder $   (folder in orange, like a ginger cat)
+PS1="${_d}${_r}${_d}${_e}[38;5;208m${_d}\$(_ppwd)${_d}${_e}[0m${_d} \$ "
+
+alias ls='ls --color=auto'
+alias ll='ls -lah'
+alias la='ls -A'
+
+HISTFILE="$HOME/.mksh_history"
+HISTSIZE=2000

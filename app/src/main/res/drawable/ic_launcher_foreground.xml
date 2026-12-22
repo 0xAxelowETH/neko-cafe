@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon foreground: the cat-in-a-cup artwork from ic_launcher.xml (48x48 artwork space),
+  scaled x1.48 and centered on the 108x108 canvas so everything stays inside the 66dp safe zone.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.48"
+        android:scaleY="1.48"
+        android:translateX="15.89"
+        android:translateY="18.85">
+
+        <!-- Steam -->
+        <path
+            android:pathData="M36,5c-1.5,1.5 1.5,3 0,4.5c-1.5,1.5 1.5,3 0,4.5"
+            android:strokeWidth="1.6"
+            android:strokeColor="#B8A595"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M40,7c-1.5,1.5 1.5,3 0,4.5"
+            android:strokeWidth="1.6"
+            android:strokeColor="#B8A595"
+            android:strokeLineCap="round" />
+
+        <!-- Cat ears -->
+        <path
+            android:fillColor="#F0913A"
+            android:pathData="M13,20L14.5,9.5L20.5,15.5Z" />
+        <path
+            android:fillColor="#F0913A"
+            android:pathData="M27.5,15.5L33.5,9.5L35,20Z" />
+        <path
+            android:fillColor="#C96A1F"
+            android:pathData="M15.2,16.5L15.9,12.4L18.4,15Z" />
+        <path
+            android:fillColor="#C96A1F"
+            android:pathData="M29.6,15L32.1,12.4L32.8,16.5Z" />
+
+        <!-- Cat head -->
+        <path
+            android:fillColor="#F0913A"
+            android:pathData="M12,25C12,18.5 17.5,14 24,14C30.5,14 36,18.5 36,25Z" />
+
+        <!-- Eyes and nose -->
+        <path
+            android:fillColor="#2A1F1A"
+            android:pathData="M19,20.5m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0" />
+        <path
+            android:fillColor="#2A1F1A"
+            android:pathData="M29,20.5m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0" />
+        <path
+            android:fillColor="#7A3E12"
+            android:pathData="M22.8,22.6h2.4l-1.2,1.2z" />
+
+        <!-- Cup handle -->
+        <path
+            android:pathData="M37,28h1.5a4,4 0,0 1,0 8h-2"
+            android:strokeWidth="2.6"
+            android:strokeColor="#F2E6D8"
+            android:strokeLineCap="round" />
+
+        <!-- Cup body -->
+        <path
+            android:fillColor="#F2E6D8"
+            android:pathData="M9,24.5h30v9a9,9 0,0 1,-9 9h-12a9,9 0,0 1,-9 -9z" />
+
+        <!-- ">_" prompt -->
+        <path
+            android:pathData="M16,29.5l3.5,3l-3.5,3"
+            android:strokeWidth="2.2"
+            android:strokeColor="#2A1F1A"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M22.5,36h7"
+            android:strokeWidth="2.2"
+            android:strokeColor="#F0913A"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

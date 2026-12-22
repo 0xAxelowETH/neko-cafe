@@ -1,0 +1,261 @@
+package com.nekocafe.terminal.pkg
+
+import java.io.File
+import java.io.FileDescriptor
+import java.io.PrintStream
+import java.io.RandomAccessFile
+import java.util.Locale
+
+/**
+ * Entry point of the package commands of `neko`. The `neko` shell script starts it with:
+ *
+ *   app_process -Djava.class.path=$NEKO_APK /system/bin com.nekocafe.terminal.pkg.NekoCli <args>
+ *
+ * so it runs as a plain command-line Java program (no Activity), sharing the app's
+ * user id, files and network permission.
+ */
+object NekoCli {
+
+    /**
+     * Colors only when printing to the terminal: `neko list | grep x` or `neko menu > file`
+     * get plain text. NO_COLOR (https://no-color.org) turns them off as well.
+     */
+    private val useColor: Boolean = System.getenv("NO_COLOR").isNullOrEmpty() && isTerminal(FileDescriptor.out)
+
+    private fun ansi(code: String) = if (useColor) "\u001b[${code}m" else ""
+
+    private val ORANGE = ansi("38;5;208")
+    private val CREAM = ansi("38;5;223")
+    private val DIM = ansi("2")
+    private val BOLD = ansi("1")
+    private val RED = ansi("31")
+    private val GREEN = ansi("32")
+    private val OFF = ansi("0")
+
+    private val out: PrintStream = System.out
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val code = try {
+            run(args.toList())
+        } catch (e: NekoException) {
+            error(e.message ?: "Unknown error")
+            1
+        } catch (e: Exception) {
+            error("${e.javaClass.simpleName}: ${e.message}")
+            1
+        }
+        out.flush()
+        System.exit(code)
+    }
+
+    private fun run(args: List<String>): Int {
+        val prefixPath = System.getenv("PREFIX") ?: throw NekoException("\$PREFIX is not set; run neko inside Neko Cafe")
+        val prefix = File(prefixPath)
+        val pm = PackageManager(
+            prefix = prefix,
+            arch = PackageManager.detectArch(System.getProperty("os.arch")),
+            out = ConsoleOutput(),
+        )
+        val command = args.firstOrNull() ?: "help"
+        val rest = args.drop(1)
+
+        return when (command) {
+            "menu", "search" -> menu(pm, rest.firstOrNull())
+            "order", "install" -> withLock(prefix) { order(pm, rest) }
+            "remove", "uninstall" -> withLock(prefix) { remove(pm, rest) }
+            "list", "installed" -> list(pm)
+            "info", "show" -> info(pm, rest)
+            "refresh", "update" -> withLock(prefix) { refresh(pm) }
+            "upgrade" -> withLock(prefix) { upgrade(pm) }
+            "source" -> source(pm, rest)
+            else -> throw NekoException("Unknown command '$command'. Try: neko help")
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Commands
+    // ------------------------------------------------------------------
+
+    private fun menu(pm: PackageManager, term: String?): Int {
+        val index = pm.index()
+        val results = pm.search(term)
+        val installed = pm.installed()
+        out.println("$ORANGE$BOLD${index.title}$OFF ${DIM}(${pm.arch})$OFF")
+        if (results.isEmpty()) {
+            out.println(if (term == null) "The menu is empty." else "Nothing on the menu matches '$term'.")
+            return 0
+        }
+        for (p in results) {
+            val mark = when {
+                installed[p.name] == p.version -> "$GREEN[installed]$OFF"
+                installed.containsKey(p.name) -> "$ORANGE[update: ${installed[p.name]} -> ${p.version}]$OFF"
+                p.fileFor(pm.arch) == null -> "$DIM[not for ${pm.arch}]$OFF"
+                else -> ""
+            }
+            out.println("  $BOLD${p.name}$OFF $DIM${p.version}$OFF $mark")
+            if (p.description.isNotEmpty()) out.println("      ${p.description}")
+        }
+        return 0
+    }
+
+    private fun order(pm: PackageManager, args: List<String>): Int {
+        val reinstall = "--reinstall" in args
+        val names = args.filter { !it.startsWith("--") }
+        if (names.isEmpty()) throw NekoException("What would you like to order? Usage: neko order <package>...")
+
+        val plan = pm.resolve(pm.index(), names)
+        val extras = plan.map { it.name }.filter { it !in names }
+        out.println("${CREAM}Order:$OFF ${names.joinToString(", ")}" +
+            if (extras.isNotEmpty()) " $DIM(+ ${extras.joinToString(", ")})$OFF" else "")
+
+        val served = pm.order(names, reinstall)
+        if (served.isEmpty()) {
+            out.println("Everything is already on your table. ${DIM}(use --reinstall to brew again)$OFF")
+        } else {
+            out.println("$ORANGE=^.^=$OFF Enjoy!")
+        }
+        return 0
+    }
+
+    private fun remove(pm: PackageManager, args: List<String>): Int {
+        val force = "--force" in args
+        val names = args.filter { !it.startsWith("--") }
+        if (names.isEmpty()) throw NekoException("Usage: neko remove <package>...")
+        for (name in names) {
+            pm.remove(name, force)
+            out.println("Removed $BOLD$name$OFF")
+        }
+        return 0
+    }
+
+    private fun list(pm: PackageManager): Int {
+        val installed = pm.installed()
+        if (installed.isEmpty()) {
+            out.println("Nothing installed yet. Browse with: neko menu")
+            return 0
+        }
+        for ((name, version) in installed) out.println("  $BOLD$name$OFF $DIM$version$OFF")
+        return 0
+    }
+
+    private fun info(pm: PackageManager, args: List<String>): Int {
+        val name = args.firstOrNull() ?: throw NekoException("Usage: neko info <package>")
+        val p = pm.index()[name] ?: throw NekoException("'$name' is not on the menu")
+        val installed = pm.installed()[name]
+        val file = p.fileFor(pm.arch)
+        out.println("$BOLD${p.name}$OFF ${p.version}")
+        if (p.description.isNotEmpty()) out.println("  ${p.description}")
+        out.println("  Depends:   ${if (p.depends.isEmpty()) "-" else p.depends.joinToString(", ")}")
+        out.println("  Available: ${p.files.keys.joinToString(", ")}")
+        out.println("  Size:      ${if (file != null && file.size > 0) formatSize(file.size) else "-"}")
+        out.println("  Installed: ${installed ?: "no"}")
+        return 0
+    }
+
+    private fun refresh(pm: PackageManager): Int {
+        warnIfInsecure(pm)
+        val index = pm.refresh()
+        out.println("Menu refreshed: ${index.packages.size} package(s) on ${index.title}")
+        val updates = pm.upgradable()
+        if (updates.isNotEmpty()) {
+            out.println("${ORANGE}${updates.size} update(s) available:$OFF ${updates.joinToString(", ") { it.name }}")
+            out.println("Run: neko upgrade")
+        }
+        return 0
+    }
+
+    private fun upgrade(pm: PackageManager): Int {
+        val updates = pm.upgradable()
+        if (updates.isEmpty()) {
+            out.println("Everything is up to date.")
+            return 0
+        }
+        pm.order(updates.map { it.name })
+        return 0
+    }
+
+    private fun source(pm: PackageManager, args: List<String>): Int {
+        val url = args.firstOrNull()
+        if (url == null) {
+            out.println(pm.source() ?: "No source set. Use: neko source <url>")
+        } else {
+            pm.setSource(url)
+            out.println("Source set to ${pm.source()}")
+            warnIfInsecure(pm)
+            out.println("Fetch its menu with: neko refresh")
+        }
+        return 0
+    }
+
+    private fun warnIfInsecure(pm: PackageManager) {
+        if (!pm.isInsecureSource()) return
+        System.err.println(
+            "${ORANGE}Warning:$OFF this source uses plain http://. Anyone on the network could change\n" +
+                "the menu and its checksums. Use an https:// source unless this is a trusted local network."
+        )
+        System.err.flush()
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
+    /** Prevents two neko commands from changing $PREFIX at the same time. */
+    private fun withLock(prefix: File, block: () -> Int): Int {
+        val lockFile = File(prefix, "var/lib/neko/lock").apply { parentFile?.mkdirs() }
+        RandomAccessFile(lockFile, "rw").use { raf ->
+            val lock = raf.channel.tryLock()
+                ?: throw NekoException("Another neko command is running. Please wait for it to finish.")
+            try {
+                return block()
+            } finally {
+                lock.release()
+            }
+        }
+    }
+
+    private fun error(message: String) {
+        System.err.println("${RED}neko:$OFF $message")
+        System.err.flush()
+    }
+
+    private fun isTerminal(fd: FileDescriptor): Boolean = try {
+        android.system.Os.isatty(fd)
+    } catch (_: Throwable) {
+        false // not on Android (e.g. a JVM test run)
+    }
+
+    // Locale.ROOT: the app's text is English, so "1.5 MB" stays "1.5 MB" on any system language.
+    private fun formatSize(bytes: Long): String = when {
+        bytes >= 1024 * 1024 -> String.format(Locale.ROOT, "%.1f MB", bytes / 1024.0 / 1024.0)
+        bytes >= 1024 -> String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0)
+        else -> "$bytes B"
+    }
+
+    private class ConsoleOutput : PackageManager.Output {
+        private var lastPercent = -1
+
+        override fun step(message: String) {
+            lastPercent = -1
+            NekoCli.out.println("$CREAM$message$OFF")
+        }
+
+        override fun progress(done: Long, total: Long) {
+            if (total <= 0) return
+            val percent = (done * 100 / total).toInt().coerceIn(0, 100)
+            if (percent == lastPercent) return
+            lastPercent = percent
+            val width = 20
+            val filled = percent * width / 100
+            val bar = "#".repeat(filled) + "-".repeat(width - filled)
+            NekoCli.out.print(String.format(Locale.ROOT, "\r  [%s] %3d%%  %s", bar, percent, NekoCli.formatSize(total)))
+            if (percent == 100) NekoCli.out.println()
+            NekoCli.out.flush()
+        }
+
+        override fun done(message: String) {
+            NekoCli.out.println("  $GREEN$message$OFF")
+        }
+    }
+}

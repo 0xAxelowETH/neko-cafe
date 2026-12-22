@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Monochrome layer for Android 13+ themed icons: a single-color line drawing of the
+  same cat-in-a-cup. Only the alpha channel is used; the system picks the color.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.48"
+        android:scaleY="1.48"
+        android:translateX="15.89"
+        android:translateY="18.85">
+
+        <!-- Steam -->
+        <path
+            android:pathData="M36,5c-1.5,1.5 1.5,3 0,4.5c-1.5,1.5 1.5,3 0,4.5"
+            android:strokeWidth="1.6"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M40,7c-1.5,1.5 1.5,3 0,4.5"
+            android:strokeWidth="1.6"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+
+        <!-- Cat head outline with ears -->
+        <path
+            android:pathData="M13,24.5L13,20L14.5,9.5L20.5,15.5Q24,13.4 27.5,15.5L33.5,9.5L35,20L35,24.5"
+            android:strokeWidth="1.8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- Eyes -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M19,20.5m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M29,20.5m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0" />
+
+        <!-- Cup outline and handle -->
+        <path
+            android:pathData="M9,24.5h30v9a9,9 0,0 1,-9 9h-12a9,9 0,0 1,-9 -9z"
+            android:strokeWidth="1.8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M39,28h0a4,4 0,0 1,0 8h-1"
+            android:strokeWidth="1.8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+
+        <!-- ">_" prompt -->
+        <path
+            android:pathData="M16,29.5l3.5,3l-3.5,3"
+            android:strokeWidth="1.8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M22.5,36h7"
+            android:strokeWidth="1.8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

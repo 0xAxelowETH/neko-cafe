@@ -1,0 +1,6 @@
+{
+  "name": "Neko Cafe sample menu",
+  "packages": [
+    {"name":"hello-neko","version":"1.0","description":"A greeting from the barista cat (sample package)","depends":[],"files":{"all":{"url":"hello-neko-1.0-all.tar.gz","sha256":"bdf56cbd47734d781521a5fb41f76b0b91bd1c39bce848a32bb83552370f0a76","size":321}}}
+  ]
+}

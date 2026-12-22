@@ -1,0 +1,7 @@
+# Shell scripts that run on Android must keep Unix line endings.
+app/src/main/assets/* text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+tools/neko-repo/**/*.sh text eol=lf
+tools/neko-repo/packages/** text eol=lf
+app/src/test/resources/sample-menu*/*.tar.gz binary
