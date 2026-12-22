@@ -17,6 +17,8 @@ build() {
     uname_S=Linux uname_M="$ARCH" uname_O=Android
     PTHREAD_LIBS= NEEDS_LIBRT= NO_ICONV=YesPlease NO_GETTEXT=YesPlease NO_TCLTK=YesPlease
     NO_PERL=YesPlease NO_PYTHON=YesPlease NO_EXPAT=YesPlease
+    # Android's passwd entries have no gecos (full name) field: git crashed reading it.
+    NO_GECOS_IN_PWENT=YesPlease
     INSTALL_SYMLINKS=YesPlease SKIP_DASHED_BUILT_INS=YesPlease
     CURLDIR="$DEV" CURL_LDFLAGS="-L$DEV/lib -lcurl -lssl -lcrypto -lz"
     OPENSSLDIR="$DEV"
