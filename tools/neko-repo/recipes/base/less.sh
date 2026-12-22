@@ -9,6 +9,7 @@ SRC_SHA256=9b68820c34fa8a0af6b0e01b74f0298bcdd40a0489c61649b47058908a153d78
 
 build() {
   fetch_source
+  use_android_compat
   configure_android --with-regex=posix
   make -j"$(nproc)"
   make install DESTDIR="$DEST"

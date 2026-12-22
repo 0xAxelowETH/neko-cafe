@@ -7,8 +7,9 @@
 #                                         libraries in $DEV) this one needs
 #   ARCH_INDEPENDENT=1                    for data-only packages (installed as "all")
 #   build()                               builds and installs into $DEST$NEKO_PREFIX
-# Libraries are linked statically, so packages need nothing but Android's own libc, libm,
-# libdl, liblog and libz at run time.
+#   BUILD_ONLY=1                          for libraries other recipes link in (no package)
+# Libraries are linked statically where possible, so packages need nothing but Android's
+# own libc, libm, libdl, liblog and libz at run time (Python also ships its libpython).
 
 NEKO_PREFIX=/data/data/com.nekocafe.terminal/files/usr
 API=24 # the app's minSdk
@@ -38,6 +39,12 @@ toolchain_env() {
   export LDFLAGS="-L$DEV/lib -Wl,-z,max-page-size=16384"
   export PKG_CONFIG_PATH="$DEV/lib/pkgconfig"
   export PKG_CONFIG_LIBDIR="$DEV/lib/pkgconfig"
+}
+
+# Adds files/android-compat.h (stand-ins for libc functions Android 7 lacks) to every
+# compile of the current recipe.
+use_android_compat() {
+  export CPPFLAGS="$CPPFLAGS -include $HERE/files/android-compat.h"
 }
 
 # Downloads SRC_URL (cached in $WORK/sources), checks SRC_SHA256 and unpacks it into a
@@ -107,7 +114,11 @@ strip_and_check() {
     for lib in $needed; do
       case "$lib" in
         libc.so | libm.so | libdl.so | liblog.so | libz.so) ;;
-        *) echo "$f needs $lib, which Android does not provide" >&2; return 1 ;;
+        *)
+          # A library shipped in the same package (found through RUNPATH $PREFIX/lib).
+          [ -f "$root/lib/$lib" ] ||
+            { echo "$f needs $lib, which neither Android nor the package provides" >&2; return 1; }
+          ;;
       esac
     done
   done < <(find "$root" -type f -print0)

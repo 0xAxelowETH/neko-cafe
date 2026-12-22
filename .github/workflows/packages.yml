@@ -83,9 +83,15 @@ jobs:
           key: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
           restore-keys: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-
 
+      # Cross-compiling Python needs the same Python version on the build machine.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+
       - name: Install the Android NDK and build tools
         run: |
           sudo apt-get install -y --no-install-recommends ncurses-bin > /dev/null
+          rustup --version
           SDKMANAGER="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "ndk;$NDK_VERSION" > /dev/null
@@ -202,7 +208,8 @@ jobs:
           for arch in ("aarch64", "x86_64"):
               if arch not in built:
                   print(f"::warning::nodejs has no {arch} build this time; the menu shows it as 'not for {arch}'")
-          base = ("ca-certificates", "ncurses", "bash", "nano", "less", "openssl", "curl", "git")
+          base = ("ca-certificates", "ncurses", "bash", "nano", "less", "openssl", "curl", "git",
+                  "bzip2", "xz", "sqlite", "python", "openssh", "ripgrep")
           missing = [b for b in base if b not in names]
           if missing:
               print("::warning::base packages not on the menu this time: " + ", ".join(missing))

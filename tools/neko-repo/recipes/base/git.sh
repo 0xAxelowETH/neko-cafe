@@ -9,6 +9,7 @@ SRC_SHA256=3cd8fee86f69a949cb610fee8cd9264e6873d07fa58411f6060b3d62729ed7c5
 
 build() {
   fetch_source
+  use_android_compat
   # Android's libc already contains pthread and clock functions (no -lpthread / -lrt), and
   # iconv only exists from Android 9.
   local opts=(

@@ -1,0 +1,40 @@
+/*
+ * Small stand-ins for libc functions that Android's libc lacks, or only has from a newer
+ * Android version than the app supports (Android 7, API 24). Recipes that need them add
+ * "-include android-compat.h" (use_android_compat in lib.sh).
+ */
+#ifndef NEKO_ANDROID_COMPAT_H
+#define NEKO_ANDROID_COMPAT_H
+
+#include <pthread.h>
+#include <pwd.h>
+#include <stddef.h>
+
+#if __ANDROID_API__ < 26
+/* Listing all users (getpwent, API 26): an app sees no other users anyway. */
+static inline struct passwd *neko_getpwent(void) { return NULL; }
+static inline void neko_setpwent(void) {}
+static inline void neko_endpwent(void) {}
+#define getpwent neko_getpwent
+#define setpwent neko_setpwent
+#define endpwent neko_endpwent
+
+/* nl_langinfo (API 26): Neko Cafe always runs in UTF-8. */
+#include <langinfo.h>
+static inline char *neko_nl_langinfo(nl_item item) { (void) item; return (char *) "UTF-8"; }
+#define nl_langinfo neko_nl_langinfo
+#endif
+
+/* Thread cancellation does not exist on Android at all. */
+#ifndef PTHREAD_CANCEL_DISABLE
+#define PTHREAD_CANCEL_ENABLE 0
+#define PTHREAD_CANCEL_DISABLE 1
+static inline int neko_pthread_setcancelstate(int state, int *old) {
+  (void) state;
+  if (old != NULL) *old = PTHREAD_CANCEL_ENABLE;
+  return 0;
+}
+#define pthread_setcancelstate neko_pthread_setcancelstate
+#endif
+
+#endif

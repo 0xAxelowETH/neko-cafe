@@ -139,14 +139,27 @@ changed on the way (`pkg` warns you).
 
 ### 2.9 What is on the menu
 
-| Package      | What you get                                     |
-|--------------|--------------------------------------------------|
-| `nodejs`     | Node.js (LTS) with `npm` and `npx`               |
-| `nodejs-lts` | Same as `nodejs` (for guides that use this name) |
-| `hello-neko` | A small sample package                           |
+| Package           | What you get                                              |
+|-------------------|-----------------------------------------------------------|
+| `nodejs`          | Node.js (LTS) with `npm` and `npx`                        |
+| `nodejs-lts`      | Same as `nodejs` (for guides that use this name)          |
+| `python`          | Python 3 with `pip`                                       |
+| `bash`            | GNU bash; new sessions start it once it is installed      |
+| `git`             | Version control (`git clone`, `commit`, `push`, ...)      |
+| `curl`            | Downloads and uploads with URLs                           |
+| `openssh`         | `ssh`, `scp`, `sftp`, `ssh-keygen`, `ssh-agent`           |
+| `nano`            | Text editor                                               |
+| `less`            | Pager for long text                                       |
+| `ripgrep`         | `rg`, very fast text search                               |
+| `openssl`         | The `openssl` command                                     |
+| `sqlite`          | The `sqlite3` database command                            |
+| `xz`, `bzip2`     | Compression tools                                         |
+| `ncurses`         | Terminal database plus `clear`, `reset`, `tput`           |
+| `ca-certificates` | Trusted certificates for HTTPS (installed automatically)  |
+| `hello-neko`      | A small sample package                                    |
 
-More basic tools (bash, coreutils, curl, git, nano, less, ...) are being added **(planned)**.
-Until then, Android's built-in commands are available: `ls`, `cp`, `mv`, `rm`, `cat`,
+New packages are added over time: run `pkg update` and `pkg list-all` to see the current
+menu. Android's built-in commands are always available too: `ls`, `cp`, `mv`, `rm`, `cat`,
 `grep`, `sed`, `find`, `tar`, `ps`, `top`, `ping` and many more (run `ls /system/bin`).
 
 ## 3. Node.js and npm

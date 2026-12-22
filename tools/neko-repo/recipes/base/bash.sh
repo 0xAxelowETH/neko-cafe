@@ -13,6 +13,9 @@ build() {
   CPPFLAGS="$CPPFLAGS -DDEFAULT_PATH_VALUE='\"$NEKO_PREFIX/bin:/system/bin:/system/xbin\"'"
   CPPFLAGS="$CPPFLAGS -DSTANDARD_UTILS_PATH='\"$NEKO_PREFIX/bin:/system/bin:/system/xbin\"'"
   export CPPFLAGS
+  # Helper programs that run on the build machine: newer gcc defaults to C23, where bool is
+  # a keyword and bash's own "typedef ... bool" no longer compiles.
+  export CC_FOR_BUILD=gcc CFLAGS_FOR_BUILD="-O2 -std=gnu17"
   # Answers for checks that cannot run while cross-compiling.
   configure_android \
     --without-bash-malloc --enable-readline --with-curses --disable-nls --enable-multibyte \

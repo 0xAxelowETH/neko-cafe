@@ -228,7 +228,41 @@ if base_test git; then
   expect "git log" "Merge" git -C "$TMPDIR/hw" log --oneline -1
   expect "git commit" "devtest" sh -c 'cd "$TMPDIR/hw" && echo x > devtest && git add devtest && git -c user.name=neko -c user.email=neko@example.com commit -qm devtest && git log --oneline -1'
 fi
-for name in git curl openssl less nano bash ncurses ca-certificates; do
+if base_test bzip2; then
+  expect "bzip2 round trip" "bz-ok" sh -c 'echo bz-ok | bzip2 | bzcat'
+fi
+if base_test xz; then
+  expect "xz round trip" "xz-ok" sh -c 'echo xz-ok | xz | xz -d'
+fi
+if base_test sqlite; then
+  expect "sqlite3 runs SQL" "42" sqlite3 :memory: 'select 6 * 7;'
+fi
+if base_test ripgrep; then
+  printf 'alpha\nneedle here\nomega\n' > "$TMPDIR/rg.txt"
+  expect "rg finds text" "needle here" rg needle "$TMPDIR/rg.txt"
+fi
+if base_test openssh; then
+  expect "ssh runs" "OpenSSH" sh -c 'ssh -V 2>&1'
+  rm -f "$TMPDIR/k" "$TMPDIR/k.pub"
+  expect "ssh-keygen makes a key" "ssh-ed25519" sh -c 'ssh-keygen -q -t ed25519 -N "" -f "$TMPDIR/k" && cat "$TMPDIR/k.pub"'
+  # Reaching GitHub and being refused (no key there) proves DNS, TCP and the SSH handshake.
+  expect "ssh connects to a server" "Permission denied" sh -c 'ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -T git@github.com 2>&1; true'
+  check "ssh uses the app's home for ~/.ssh" grep -q github.com "$HOME/.ssh/known_hosts"
+fi
+if base_test python; then
+  expect "python runs" "Python 3.15" python3 --version
+  expect "python knows it is on Android" "android" python3 -c 'import sys; print(sys.platform)'
+  expect "python modules (ssl, sqlite3, ctypes, lzma, bz2, zlib)" "modules-ok" python3 -c 'import ssl, sqlite3, ctypes, lzma, bz2, zlib, json, curses; print("modules-ok")'
+  expect "python HTTPS (checks the certificate)" "200" python3 -c 'import urllib.request; print(urllib.request.urlopen("https://pypi.org/simple/six/", timeout=30).status)'
+  printf '#!/usr/bin/env python3\nprint("py-script-ok")\n' > "$TMPDIR/t-py"
+  chmod 700 "$TMPDIR/t-py"
+  expect "#!/usr/bin/env python3 script" "py-script-ok" "$TMPDIR/t-py"
+  expect "pip runs" "pip " pip --version
+  expect "pip install (pure Python package)" "Successfully installed" pip install --no-cache-dir six
+  expect "installed module imports" "six-ok" python3 -c 'import six; print("six-ok")'
+fi
+rm -f "$TMPDIR/rg.txt" "$TMPDIR/k" "$TMPDIR/k.pub" "$TMPDIR/t-py"
+for name in python openssh ripgrep sqlite xz bzip2 git curl openssl less nano bash ncurses ca-certificates; do
   pkg list-installed 2>/dev/null | grep -q "^  $name " && neko remove --force "$name" > /dev/null 2>&1
 done
 rm -rf "$TMPDIR/hw" "$TMPDIR/t-bash"

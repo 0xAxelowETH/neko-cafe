@@ -29,11 +29,11 @@ mkdir -p "$DEV"
 . "$HERE/lib.sh"
 
 # Build order: a recipe comes after everything in its BUILD_AFTER.
-ALL_RECIPES=(ca-certificates ncurses bash nano less openssl curl git)
+ALL_RECIPES=(ca-certificates ncurses bash nano less openssl curl git bzip2 xz libffi sqlite python openssh ripgrep)
 if [ $# -gt 0 ]; then RECIPES=("$@"); else RECIPES=("${ALL_RECIPES[@]}"); fi
 
 recipe_value() { (. "$HERE/$1.sh" && eval "printf '%s' \"\${$2:-}\""); }
-recipe_hash() { cat "$HERE/lib.sh" "$HERE/$1.sh" | sha256sum | cut -c1-16; }
+recipe_hash() { cat "$HERE/lib.sh" "$HERE/$1.sh" "$HERE"/files/* | sha256sum | cut -c1-16; }
 
 declare -A STATE # recipe -> done | failed | skipped
 failed_any=0
@@ -65,7 +65,7 @@ build_recipe() {
   local start=$SECONDS log="$WORK/$r.log"
   (
     set -euo pipefail
-    NAME="" VERSION="" DESCRIPTION="" DEPENDS="" SRC_URL="" SRC_SHA256="" ARCH_INDEPENDENT=""
+    NAME="" VERSION="" DESCRIPTION="" DEPENDS="" SRC_URL="" SRC_SHA256="" ARCH_INDEPENDENT="" BUILD_ONLY=""
     . "$HERE/$r.sh"
     DEST="$WORK/dest/$r"
     rm -rf "$DEST" "$OUT/$r"
@@ -73,6 +73,11 @@ build_recipe() {
     toolchain_env
     build
     export_dev_files
+    if [ -n "$BUILD_ONLY" ]; then # a library other recipes link in; not a package
+      mkdir -p "$OUT/$r"
+      echo "$hash" > "$stamp"
+      exit 0
+    fi
     files="$OUT/$r/files"
     mkdir -p "$files"
     cp -a "$DEST$NEKO_PREFIX/." "$files/"
@@ -92,7 +97,7 @@ build_recipe() {
   local status=$?
   echo "::endgroup::"
   if [ $status -eq 0 ]; then
-    echo "== $r: built in $((SECONDS - start)) s ($(du -sh "$OUT/$r/files" | cut -f1))"
+    echo "== $r: built in $((SECONDS - start)) s ($(du -sh "$OUT/$r" | cut -f1))"
     STATE[$r]=done
   else
     echo "::error::$r failed for $ARCH (last lines of its log below)"

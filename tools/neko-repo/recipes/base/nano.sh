@@ -9,6 +9,7 @@ SRC_SHA256=afd287aa672c48b8e1a93fdb6c6588453d527510d966822b687f2835f0d986e9
 
 build() {
   fetch_source
+  use_android_compat
   NCURSESW_CFLAGS="-I$DEV/include/ncursesw" NCURSESW_LIBS="-L$DEV/lib -lncursesw" \
     configure_android --disable-nls --disable-libmagic --enable-utf8 --sysconfdir="$NEKO_PREFIX/etc"
   make -j"$(nproc)"
