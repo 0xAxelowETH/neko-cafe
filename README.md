@@ -218,3 +218,7 @@ tools/neko-repo/recipes/           # cross-compile scripts (nodejs/build.sh)
 tools/device-test/                 # emulator / phone tests (run.sh + device-tests.sh)
 docs/USAGE.md                      # usage guide
 ```
+
+## License
+
+Neko Cafe is licensed under the [Apache License 2.0](LICENSE).
