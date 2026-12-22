@@ -17,6 +17,7 @@ build() {
   configure_android --disable-shared --enable-static --disable-libseccomp --disable-bzlib \
     --disable-xzlib --disable-zstdlib --disable-lzlib \
     --datadir="$NEKO_PREFIX/share"
-  make -j"$(nproc)" CC="$CC $ANDROID_COMPAT" FILE_COMPILE="$host/src/file"
+  # bionic declares pipe2() only with _GNU_SOURCE; configure finds it at link time.
+  make -j"$(nproc)" CC="$CC $ANDROID_COMPAT -D_GNU_SOURCE" FILE_COMPILE="$host/src/file"
   make install DESTDIR="$DEST" FILE_COMPILE="$host/src/file"
 }
