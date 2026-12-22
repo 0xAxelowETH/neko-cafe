@@ -179,6 +179,60 @@ else
   skipped "Node.js tests ($msg)"
 fi
 
+# ---------------------------------------------------------------- base packages
+section "Base packages from the official menu"
+# on_menu <name>: the package is on the menu with a build for this phone
+on_menu() {
+  pkg search "$1" 2>/dev/null | grep -Eq "^  $1 [^ ]+( |\$)" || return 1
+  ! pkg search "$1" 2>/dev/null | grep -E "^  $1 " | grep -q "not for"
+}
+base_test() {
+  name="$1"
+  shift
+  if ! on_menu "$name"; then
+    skipped "$name (not on the menu for $(uname -m) yet)"
+    return 1
+  fi
+  expect "pkg install $name" "" pkg install -y "$name"
+}
+pkg update > /dev/null 2>&1
+if base_test ncurses; then
+  expect "tput knows 256 colors" "256" tput -T xterm-256color colors
+  expect "terminfo: backspace sends DEL" 'kbs=^?' infocmp xterm-256color
+  check "clear runs" sh -c 'TERM=xterm-256color clear > /dev/null'
+fi
+if base_test bash; then
+  expect "bash runs" "5.3" bash -c 'echo "$BASH_VERSION"'
+  printf '#!/usr/bin/env bash\narr=(a b c); echo "bash-script-ok ${#arr[@]}"\n' > "$TMPDIR/t-bash"
+  chmod 700 "$TMPDIR/t-bash"
+  expect "#!/usr/bin/env bash script" "bash-script-ok 3" "$TMPDIR/t-bash"
+  expect "bash reads bash.bashrc" "ll" bash -ic 'alias ll'
+fi
+if base_test nano; then
+  expect "nano runs" "8.7" nano --version
+fi
+if base_test less; then
+  expect "less pages a file" "less-ok" sh -c 'echo less-ok | less -FX'
+fi
+if base_test openssl; then
+  expect "openssl runs" "OpenSSL 3" openssl version
+  expect "openssl hashes" "SHA2-256" sh -c 'echo hi | openssl sha256'
+fi
+if base_test curl; then
+  expect "curl has TLS" "OpenSSL" curl --version
+  expect "curl HTTPS (checks the certificate)" "200" curl -fsS -o /dev/null -w '%{http_code}' https://example.com/
+fi
+if base_test git; then
+  expect "git runs" "git version 2" git --version
+  expect "git clone over HTTPS" "Cloning" sh -c 'rm -rf "$TMPDIR/hw" && git clone --depth 1 https://github.com/octocat/Hello-World "$TMPDIR/hw" 2>&1'
+  expect "git log" "Merge" git -C "$TMPDIR/hw" log --oneline -1
+  expect "git commit" "devtest" sh -c 'cd "$TMPDIR/hw" && echo x > devtest && git add devtest && git -c user.name=neko -c user.email=neko@example.com commit -qm devtest && git log --oneline -1'
+fi
+for name in git curl openssl less nano bash ncurses ca-certificates; do
+  pkg list-installed 2>/dev/null | grep -q "^  $name " && neko remove --force "$name" > /dev/null 2>&1
+done
+rm -rf "$TMPDIR/hw" "$TMPDIR/t-bash"
+
 rm -rf "$TMPDIR/t-env" "$TMPDIR/t-bin" "$TMPDIR/t-s" "$TMPDIR/t-node" "$TMPDIR/proj"
 echo
 echo "Result: $pass passed, $fail failed, $skip skipped"

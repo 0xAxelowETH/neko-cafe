@@ -63,8 +63,65 @@ jobs:
           path: out/nodejs-${{ matrix.arch }}.tar
           retention-days: 7
 
+  base:
+    name: base packages (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [aarch64, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+
+      # Packages finished by earlier runs are reused (build.sh skips any whose recipe is
+      # unchanged), so a failing recipe can be fixed without rebuilding the others.
+      - name: Restore earlier builds
+        uses: actions/cache/restore@v4
+        with:
+          path: out/base-${{ matrix.arch }}
+          key: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
+          restore-keys: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-
+
+      - name: Install the Android NDK and build tools
+        run: |
+          sudo apt-get install -y --no-install-recommends ncurses-bin > /dev/null
+          SDKMANAGER="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build the base packages
+        id: build
+        run: |
+          bash tools/neko-repo/recipes/base/build.sh "${{ matrix.arch }}" "out/base-${{ matrix.arch }}" ||
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Keep finished builds for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: out/base-${{ matrix.arch }}
+          key: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
+
+      - name: Pack the packages
+        run: tar -cf "out/base-${{ matrix.arch }}.tar" --exclude=./.dev -C "out/base-${{ matrix.arch }}" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-${{ matrix.arch }}
+          path: out/base-${{ matrix.arch }}.tar
+          retention-days: 7
+
+      # Packages that built are published anyway; this marks the run so failures are seen.
+      - name: Report failed recipes
+        if: steps.build.outputs.failed == 'true'
+        run: |
+          echo "::error::Some base packages failed for ${{ matrix.arch }}; see the build step."
+          exit 1
+
   menu:
-    needs: nodejs
+    needs: [nodejs, base]
     # Publish even if one architecture failed: the others are still useful, and the menu
     # marks a package without a build for a phone's CPU as "not for <arch>".
     # The menu is only replaced if at least one Node.js build exists (see "Check the menu").
@@ -86,6 +143,13 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: base-*
+          path: artifacts
+          merge-multiple: true
+
       - name: Add the built packages
         run: |
           pkgs=tools/neko-repo/packages
@@ -102,6 +166,23 @@ jobs:
             arch="$(basename "$t" .tar)"; arch="${arch#nodejs-}"
             mkdir -p "$pkgs/nodejs/$arch"
             tar -xf "$t" -C "$pkgs/nodejs/$arch"
+          done
+
+          # Base packages: <name>/package.conf + <name>/files, per architecture.
+          for t in artifacts/base-*.tar; do
+            [ -f "$t" ] || continue
+            arch="$(basename "$t" .tar)"; arch="${arch#base-}"
+            tmp="$RUNNER_TEMP/base-$arch"; mkdir -p "$tmp"; tar -xf "$t" -C "$tmp"
+            for dir in "$tmp"/*/; do
+              [ -f "$dir/package.conf" ] || continue
+              name="$(basename "$dir")"
+              ARCH_INDEPENDENT=""; . "$dir/package.conf"
+              target="$arch"; [ "$ARCH_INDEPENDENT" = 1 ] && target=all
+              [ -d "$pkgs/$name/$target" ] && continue # "all" packages come from the first arch
+              mkdir -p "$pkgs/$name"
+              grep -v '^ARCH_INDEPENDENT=' "$dir/package.conf" > "$pkgs/$name/package.conf"
+              cp -a "$dir/files" "$pkgs/$name/$target"
+            done
           done
           ls "$pkgs"/*
 
@@ -121,7 +202,14 @@ jobs:
           for arch in ("aarch64", "x86_64"):
               if arch not in built:
                   print(f"::warning::nodejs has no {arch} build this time; the menu shows it as 'not for {arch}'")
+          base = ("ca-certificates", "ncurses", "bash", "nano", "less", "openssl", "curl", "git")
+          missing = [b for b in base if b not in names]
+          if missing:
+              print("::warning::base packages not on the menu this time: " + ", ".join(missing))
           for p in menu["packages"]:
+              for dep in p["depends"]:
+                  if dep not in names:
+                      print(f"::warning::{p['name']} depends on {dep}, which is not on the menu")
               for arch, f in p["files"].items():
                   assert os.path.getsize(os.path.join("site", f["url"])) == f["size"], f["url"]
           print("menu OK:", ", ".join(f"{p['name']} {p['version']}" for p in menu["packages"]))

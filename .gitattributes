@@ -6,3 +6,4 @@ tools/neko-repo/**/*.sh text eol=lf
 tools/neko-repo/packages/** text eol=lf
 app/src/test/resources/sample-menu*/*.tar.gz binary
 tools/device-test/*.sh text eol=lf
+tools/neko-repo/recipes/** text eol=lf
