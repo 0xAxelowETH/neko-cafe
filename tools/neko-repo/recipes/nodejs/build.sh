@@ -48,6 +48,18 @@ if [ -f android-patches/trap-handler.h.patch ] && [ ! -f .neko-patched ]; then
   touch .neko-patched
 fi
 
+# On Android, Node sends what its C++ code writes to stderr (uncaught errors, fatal errors)
+# to logcat instead. In a terminal that means a program that crashes exits silently, with
+# no message. Keep stderr as stderr.
+DBG=src/debug_utils.cc
+if grep -q '^#elif defined(__ANDROID__)$' "$DBG"; then
+  sed -i 's|^#elif defined(__ANDROID__)$|#elif 0 /* neko: stderr goes to the terminal, not logcat */|' "$DBG"
+fi
+if grep -q '__android_log_print(ANDROID_LOG_ERROR, "nodejs"' "$DBG" && ! grep -q 'neko: stderr' "$DBG"; then
+  echo "could not patch $DBG (stderr would go to logcat)" >&2
+  exit 1
+fi
+
 # zlib's CPU detection uses the NDK's old cpufeatures library on Android, which current NDKs
 # no longer ship (link error: android_getCpuFeatures). Android's libc has getauxval(), so
 # use the plain Linux code path instead.

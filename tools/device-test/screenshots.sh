@@ -35,9 +35,9 @@ shot() {
   echo "captured $1"
 }
 
-# Opens one of the app's screens (they are not exported, so it is started as the app).
+# Opens one of the app's screens (debug builds accept this from adb; see MainActivity).
 screen() {
-  adb shell "run-as $PKG am start -W -n $PKG/.$1" > /dev/null 2>&1
+  adb shell am start -W -n "$PKG/.MainActivity" --es neko.test.screen "$1" > /dev/null 2>&1
 }
 
 adb wait-for-device
@@ -77,7 +77,7 @@ type_line "neko agent"
 shot 05-agents 6
 
 adb shell input keyevent 4 # hide the keyboard
-for s in PackagesActivity:06-packages AgentsActivity:07-agents-screen SettingsActivity:08-settings AboutActivity:09-about; do
+for s in packages:06-packages agents:07-agents-screen settings:08-settings about:09-about; do
   screen "${s%%:*}"
   shot "${s##*:}" 4
   adb shell input keyevent 4

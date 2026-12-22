@@ -87,9 +87,33 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
 
     /** Requests the shell made through the bridge that need the screen (see BridgeServer). */
     private fun handleIntent(intent: Intent?) {
+        if (intent != null && handleTestIntent(intent)) return
         if (intent?.action != ACTION_SETUP_STORAGE) return
         setIntent(Intent(this, MainActivity::class.java)) // handle it once, not again on rotation
         requestStorage()
+    }
+
+    /**
+     * Debug builds only (the device tests): open one of the app's screens, or run a script from
+     * ~/.shortcuts in a real session, since adb cannot start the app's private screens itself.
+     */
+    private fun handleTestIntent(intent: Intent): Boolean {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return false
+        val screen = intent.getStringExtra("neko.test.screen")
+        val script = intent.getStringExtra("neko.test.run")
+        if (screen == null && script == null) return false
+        setIntent(Intent(this, MainActivity::class.java))
+        val target = when (screen) {
+            "settings" -> SettingsActivity::class.java
+            "agents" -> AgentsActivity::class.java
+            "packages" -> PackagesActivity::class.java
+            "about" -> AboutActivity::class.java
+            "scripts" -> ScriptsActivity::class.java
+            else -> null
+        }
+        if (target != null) startActivity(Intent(this, target))
+        if (script != null) startActivity(Scripts.runIntent(this, script))
+        return true
     }
 
     /** Asks for shared storage (dialog up to Android 10, a settings screen from Android 11). */

@@ -70,16 +70,21 @@ crashed() { adb logcat -d -b crash 2>/dev/null | grep -q "Process: $PKG"; }
 adb logcat -b crash -c 2>/dev/null || true
 {
   # Each screen opens (started as the app itself: they are not exported) and does not crash.
-  for screen in SettingsActivity AgentsActivity PackagesActivity AboutActivity ScriptsActivity; do
-    out=$(adb shell "run-as $PKG am start -W -n $PKG/.$screen" 2>&1)
+  # (Debug builds open them for the tests through MainActivity: adb may not start them.)
+  for screen in settings agents packages about scripts; do
+    out=$(adb shell am start -W -n "$PKG/.MainActivity" --es neko.test.screen "$screen" 2>&1)
     sleep 2
-    adb exec-out screencap -p > "$OUT/$screen.png" 2>/dev/null || true
+    adb exec-out screencap -p > "$OUT/screen-$screen.png" 2>/dev/null || true
+    shown=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" || true)
     if crashed; then
       ui_result "$screen opens" 1 "$(adb logcat -d -b crash | tail -n 20 | tr '\n' ' ')"
     else
       case "$out" in
         *Error*|*Exception*|*"Permission Denial"*) ui_result "$screen opens" 1 "$out" ;;
-        *) ui_result "$screen opens" 0 ;;
+        *) case "$shown" in
+             *Activity*) case "$shown" in *MainActivity*) ui_result "$screen opens" 1 "still on the terminal: $shown" ;; *) ui_result "$screen opens" 0 ;; esac ;;
+             *) ui_result "$screen opens" 0 ;;
+           esac ;;
       esac
     fi
     adb shell input keyevent 4 # back
@@ -95,6 +100,26 @@ adb logcat -b crash -c 2>/dev/null || true
   else
     ui_result "Share text into ~/downloads" 1 "$(asapp "ls -la files/home/downloads" 2>&1)"
   fi
+  # A script from ~/.shortcuts runs in a real session (the way the widget runs it), and
+  # writes to shared storage from there (run-as cannot on Android 11+).
+  SCRIPT_TMP="$(mktemp)"
+  cat > "$SCRIPT_TMP" <<'SH'
+#!/system/bin/sh
+echo script-ok > "$HOME/script-result"
+neko setup-storage > /dev/null 2>&1
+echo storage-ok > "$HOME/storage/downloads/neko-devtest.txt" &&
+  cat "$HOME/storage/downloads/neko-devtest.txt" >> "$HOME/script-result"
+rm -f "$HOME/storage/downloads/neko-devtest.txt"
+SH
+  adb push "$SCRIPT_TMP" "$DEV_TMP/devtest-script" > /dev/null && adb shell "chmod a+r $DEV_TMP/devtest-script"
+  rm -f "$SCRIPT_TMP"
+  asapp "mkdir -p files/home/.shortcuts && rm -f files/home/script-result && cp $DEV_TMP/devtest-script files/home/.shortcuts/devtest && chmod 700 files/home/.shortcuts/devtest"
+  adb shell am start -W -n "$PKG/.MainActivity" --es neko.test.run devtest > /dev/null 2>&1
+  for _ in $(seq 1 20); do asapp "grep -q storage-ok files/home/script-result" 2>/dev/null && break; sleep 1; done
+  result=$(asapp "cat files/home/script-result" 2>&1)
+  case "$result" in *script-ok*) ui_result "a ~/.shortcuts script runs in a session" 0 ;; *) ui_result "a ~/.shortcuts script runs in a session" 1 "$result" ;; esac
+  case "$result" in *storage-ok*) ui_result "a session writes to shared storage" 0 ;; *) ui_result "a session writes to shared storage" 1 "$result" ;; esac
+
   crashed && ui_result "no crashes" 1 "$(adb logcat -d -b crash | tail -n 30 | tr '\n' ' ')" || ui_result "no crashes" 0
   echo "Screens: $ui_ok passed, $ui_bad failed"
 } 2>&1 | tr -d '\r' | tee -a "$OUT/device-tests.txt"

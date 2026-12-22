@@ -20,6 +20,9 @@ concurrency:
 
 env:
   NODE_VERSION: "26.15.1"
+  # Raise when the build changes but Node's version does not, so phones get the new build.
+  # 1: uncaught errors are printed in the terminal (not sent to logcat).
+  NODE_PACKAGE_REVISION: "1"
   NDK_VERSION: "29.0.14206865"  # r29: its libc++ has std::atomic_ref, which V8 needs
 
 jobs:
@@ -162,7 +165,7 @@ jobs:
           mkdir -p "$pkgs/nodejs"
           cat > "$pkgs/nodejs/package.conf" <<EOF
           NAME="nodejs"
-          VERSION="$NODE_VERSION"
+          VERSION="$NODE_VERSION-$NODE_PACKAGE_REVISION"
           DESCRIPTION="JavaScript runtime (Node.js $NODE_VERSION LTS) with npm and npx"
           DEPENDS=""
           EOF

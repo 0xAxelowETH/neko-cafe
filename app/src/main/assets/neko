@@ -113,6 +113,37 @@ agent_list() {
   echo "Any other agent from npm: ${c_bold}neko agent add <npm-package>${c_off}"
 }
 
+# Some npm libraries refuse to load on Android unless they find one particular other
+# terminal app (the clipboardy clipboard library throws as soon as it is imported). That
+# stops a whole agent over a clipboard helper, so remove the check from the installed files:
+# the agent starts, and only its own copy/paste feature is unavailable.
+agent_patch() {
+  name="$1"
+  case "$name" in
+    @*/*@*|[!@]*@*) name="${name%@*}" ;; # drop a version: pkg@1.2, @scope/pkg@1.2
+  esac
+  root="$(npm root -g 2>/dev/null)/$name"
+  [ -d "$root" ] || return 0
+  node - "$root" <<'JS' || true
+const fs = require("fs"), path = require("path");
+const pattern = /throw new Error\("You need to install [A-Za-z]+ for this module to work on Android[^"]*"\);/g;
+let patched = 0;
+(function walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (/\.(c|m)?js$/.test(e.name)) {
+      const text = fs.readFileSync(p, "utf8");
+      if (!text.includes("for this module to work on Android")) continue;
+      const out = text.replace(pattern, "/* neko: no clipboard helper on this phone */");
+      if (out !== text) { fs.writeFileSync(p, out); patched++; }
+    }
+  }
+})(process.argv[2]);
+if (patched) console.log("Adjusted " + patched + " file(s) so the agent starts on Android.");
+JS
+}
+
 agent_add() {
   [ -n "$1" ] || { echo "Usage: neko agent add <gemini|claude|npm-package>" >&2; exit 1; }
   pkg_name=$(agent_field "$1" 2)
@@ -146,6 +177,7 @@ agent_add() {
   # Some agents download their program in an install script, which npm 12 skips unless allowed.
   npm install -g --no-fund --no-audit --allow-scripts="$pkg_name" "$spec" ||
     { echo "neko: npm could not install $spec" >&2; exit 1; }
+  agent_patch "$pkg_name"
   if [ -n "$cmd" ]; then
     # Try it once, so "Ready" means it really starts on this phone.
     if out=$("$cmd" --version 2>&1); then
