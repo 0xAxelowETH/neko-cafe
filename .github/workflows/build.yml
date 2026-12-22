@@ -20,6 +20,8 @@ jobs:
       contents: write # to publish a GitHub Release for a v* tag
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # the token is not left in .git/config for later steps
 
       - uses: actions/setup-java@v4
         with:
@@ -38,6 +40,10 @@ jobs:
       # Uses the Gradle version pinned in gradle/wrapper/gradle-wrapper.properties,
       # the same one local builds use.
       - uses: gradle/actions/setup-gradle@v4
+
+      # Fails the build if a key, keystore, token or password was committed.
+      - name: Check for committed secrets
+        run: bash tools/check-secrets.sh
 
       - name: Test the exec shim (C)
         run: |
@@ -71,7 +77,9 @@ jobs:
             exit 0
           fi
           export NEKO_KEYSTORE="$RUNNER_TEMP/neko-release.jks"
-          printf '%s' "$NEKO_KEYSTORE_BASE64" | base64 -d > "$NEKO_KEYSTORE"
+          # Readable only by this user, and removed even when the build fails.
+          trap 'rm -f "$NEKO_KEYSTORE"' EXIT
+          (umask 077 && printf '%s' "$NEKO_KEYSTORE_BASE64" | base64 -d > "$NEKO_KEYSTORE")
           ./gradlew assembleRelease --no-daemon
           rm -f "$NEKO_KEYSTORE"
 

@@ -70,6 +70,9 @@ abstract class CafeScreen : Activity() {
         ))
         scroll.addView(column)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // Ignore taps while another app draws over this screen (tapjacking): these screens
+        // install software, save keys and restore backups.
+        root.filterTouchesWhenObscured = true
         setContentView(root)
         build()
     }

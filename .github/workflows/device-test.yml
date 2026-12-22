@@ -43,6 +43,8 @@ jobs:
         api: [29, 35]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # the token is not left in .git/config for later steps
 
       - uses: actions/setup-java@v4
         with:

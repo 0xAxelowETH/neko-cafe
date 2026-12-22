@@ -65,7 +65,6 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
         findViewById<View>(R.id.btn_menu).setOnClickListener { onShowMenu() }
 
         applySettings()
-        if (settings.textSize > 0f) terminalView.applyTextSize(settings.textSize)
 
         SessionManager.listener = this
         TerminalService.start(this)
@@ -168,7 +167,7 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
 
     override fun onPause() {
         super.onPause()
-        settings.textSize = terminalView.currentTextSize
+        settings.textSize = terminalView.currentTextSize.takeIf { it != terminalView.defaultTextSize } ?: 0f
         settings.showExtraKeys = extraKeys.visibility == View.VISIBLE
         Scripts.refreshWidgets(this)
     }
@@ -181,6 +180,9 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
 
     /** Applies what can be changed in Settings. */
     private fun applySettings() {
+        // 0 = the default size (also what "Text size" in Settings resets to).
+        val size = settings.textSize.takeIf { it > 0f } ?: terminalView.defaultTextSize
+        if (size != terminalView.currentTextSize) terminalView.applyTextSize(size)
         Palette.applyTheme(settings.theme)
         window.decorView.setBackgroundColor(Palette.BG)
         terminalView.setFont(
@@ -373,6 +375,15 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
                 getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("link", url))
                 Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show()
             }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    override fun confirmMultilinePaste(lines: Int, proceed: () -> Unit) {
+        dialog()
+            .setTitle("Paste $lines lines?")
+            .setMessage("Each line runs as a command as soon as it is pasted. Paste only text you have read and trust.")
+            .setPositiveButton("Paste") { _, _ -> proceed() }
             .setNegativeButton("Cancel", null)
             .show()
     }

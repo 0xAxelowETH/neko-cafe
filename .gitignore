@@ -14,3 +14,12 @@ captures/
 keystore.properties
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.key
+*.pem
+!tools/neko-repo/menu-signing.pub.pem
+.env
+.env.*
+*.secret
+secrets/

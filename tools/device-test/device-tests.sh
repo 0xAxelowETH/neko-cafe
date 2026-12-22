@@ -137,13 +137,15 @@ check "back to the official source" neko source "$DEFAULT_SOURCE"
 # ---------------------------------------------------------------- phone features (bridge)
 section "Phone features (neko open, copy, storage, ...)"
 expect "the app answers" "Copied" sh -c 'neko copy "neko-clip-$$" && echo Copied'
-check "neko notify" neko notify -t "Device test" "Notifications work"
 clip=$(neko paste 2>&1)
 case "$clip" in
   neko-clip-*) ok "clipboard round trip" ;;
   *) bad "clipboard round trip" "got: $clip" ;;
 esac
 expect "neko copy reads a pipe" "piped-text" sh -c 'printf piped-text | neko copy && neko paste'
+# After the clipboard tests: on Android 13+ a first notification may show a permission
+# dialog, and only the app in focus may read the clipboard.
+check "neko notify" neko notify -t "Device test" "Notifications work"
 expect "neko open checks the file" "no such file" sh -c 'neko open /nonexistent/file.txt 2>&1; true'
 printf 'hello from neko\n' > "$HOME/neko-open-test.txt"
 if out=$(cd "$HOME" && neko open neko-open-test.txt 2>&1); then
@@ -168,10 +170,11 @@ if out=$(neko setup-storage 2>&1); then
 else
   bad "neko setup-storage (permission granted by the test runner)" "$out"
 fi
-expect "agent key: save" "Saved NEKO_DEVTEST_KEY" sh -c 'printf "sk-test-123" | neko agent-key set NEKO_DEVTEST_KEY'
-expect "agent key: list" "NEKO_DEVTEST_KEY" neko agent-key list
-expect "agent key: delete" "Deleted" neko agent-key delete NEKO_DEVTEST_KEY
+expect "agent key: save" "Saved DEVTEST_AGENT_KEY" sh -c 'printf "sk-test-123" | neko agent-key set DEVTEST_AGENT_KEY'
+expect "agent key: list" "DEVTEST_AGENT_KEY" neko agent-key list
+expect "agent key: delete" "Deleted" neko agent-key delete DEVTEST_AGENT_KEY
 expect "agent key: rejects bad names" "not a valid" sh -c 'printf x | neko agent-key set "bad name" 2>&1; true'
+expect "agent key: refuses to replace PATH" "not a valid" sh -c 'printf x | neko agent-key set PATH 2>&1; true'
 
 # ---------------------------------------------------------------- Node.js
 section "Node.js from the official menu"
@@ -350,11 +353,91 @@ if base_test python; then
   printf '#!/usr/bin/env python3\nprint("py-script-ok")\n' > "$TMPDIR/t-py"
   chmod 700 "$TMPDIR/t-py"
   expect "#!/usr/bin/env python3 script" "py-script-ok" "$TMPDIR/t-py"
+  # posix_spawn (used by Rust, Go, ...) also gets /usr/bin/env scripts mapped by the exec
+  # shim. Called through ctypes: python is built for API 24, where os.posix_spawn is missing.
+  expect "posix_spawn runs a #!/usr/bin/env script" "py-script-ok" python3 -c 'import ctypes, os, sys
+libc = ctypes.CDLL(None)
+script = sys.argv[1].encode()
+argv = (ctypes.c_char_p * 2)(script, None)
+env = [(k + "=" + v).encode() for k, v in os.environ.items()]
+envp = (ctypes.c_char_p * (len(env) + 1))(*env, None)
+pid = ctypes.c_int()
+r, w = os.pipe()
+saved = os.dup(1)
+os.dup2(w, 1)
+rc = libc.posix_spawn(ctypes.byref(pid), script, None, None, argv, envp)
+os.dup2(saved, 1)
+os.close(w)
+if rc:
+    print("posix_spawn error", os.strerror(rc))
+    sys.exit(1)
+out = os.read(r, 1000).decode()
+os.waitpid(pid.value, 0)
+print(out.strip())' "$TMPDIR/t-py"
   expect "pip runs" "pip " pip --version
   expect "pip install (pure Python package)" "Successfully installed" pip install --no-cache-dir six
   expect "installed module imports" "six-ok" python3 -c 'import six; print("six-ok")'
 fi
 rm -f "$TMPDIR/rg.txt" "$TMPDIR/k" "$TMPDIR/k.pub" "$TMPDIR/t-py"
+
+# Tools added in 1.3.
+W="$TMPDIR/t-tools"
+rm -rf "$W" && mkdir -p "$W/src/sub" && printf 'alpha\nbeta\n' > "$W/src/a.txt" && printf 'x\n' > "$W/src/sub/b.txt"
+if base_test vim; then
+  expect "vim runs" "VIM - Vi IMproved" vim --version
+  printf 'cat\n' > "$W/v.txt"
+  check "vim edits a file (ex mode)" sh -c 'vim -es -u NONE -c "s/cat/neko/" -c "wq" "$1" && grep -q neko "$1"' _ "$W/v.txt"
+fi
+if base_test tmux; then
+  expect "tmux runs" "tmux 3" tmux -V
+  expect "tmux starts a session" "devtest" sh -c 'tmux new-session -d -s devtest "sleep 30" && tmux ls; tmux kill-server'
+fi
+if base_test htop; then
+  expect "htop runs" "htop 3" htop --version
+fi
+if base_test jq; then
+  expect "jq filters JSON" "42" sh -c 'echo "{\"a\":{\"b\":42}}" | jq .a.b'
+fi
+if base_test fd; then
+  expect "fd finds files" "b.txt" fd b.txt "$W/src"
+fi
+if base_test wget; then
+  expect "wget HTTPS (checks the certificate)" "wget-ok" sh -c 'wget -q -O "$1/w.html" https://github.com && echo wget-ok' _ "$W"
+fi
+if base_test make; then
+  printf 'all:\n\t@echo make-ok\n' > "$W/Makefile"
+  expect "make runs a Makefile" "make-ok" make -C "$W"
+fi
+if base_test libarchive; then
+  expect "bsdtar round trip" "beta" sh -c 'cd "$1" && bsdtar -czf t.tgz src && mkdir -p x && bsdtar -xzf t.tgz -C x && cat x/src/a.txt' _ "$W"
+fi
+if base_test tree; then
+  expect "tree lists folders" "sub" tree "$W/src"
+fi
+if base_test zip; then
+  expect "zip makes an archive" "adding" sh -c 'cd "$1" && zip -r t.zip src' _ "$W"
+  if command -v unzip > /dev/null 2>&1; then
+    expect "unzip reads it" "beta" sh -c 'cd "$1" && mkdir -p u && unzip -o -q t.zip -d u && cat u/src/a.txt' _ "$W"
+  fi
+fi
+if base_test lua; then
+  expect "lua runs" "lua-ok 4" lua -e 'print("lua-ok", 2 + 2)'
+fi
+if base_test rsync; then
+  expect "rsync copies a folder" "x" sh -c 'rsync -a "$1/src/" "$1/copy/" && cat "$1/copy/sub/b.txt"' _ "$W"
+fi
+if base_test file; then
+  expect "file knows a program" "ELF" file /system/bin/sh
+  expect "file knows text" "text" file "$W/src/a.txt"
+fi
+if base_test zstd; then
+  expect "zstd round trip" "alpha" sh -c 'zstd -q -f "$1/src/a.txt" -o "$1/a.zst" && zstd -q -d -c "$1/a.zst"' _ "$W"
+fi
+rm -rf "$W"
+for name in vim tmux htop jq fd wget make libarchive tree zip lua rsync file zstd; do
+  pkg list-installed 2>/dev/null | grep -q "^  $name " && neko remove --force "$name" > /dev/null 2>&1
+done
+
 for name in python openssh ripgrep sqlite xz bzip2 git curl openssl less nano bash ncurses ca-certificates; do
   pkg list-installed 2>/dev/null | grep -q "^  $name " && neko remove --force "$name" > /dev/null 2>&1
 done

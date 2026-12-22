@@ -83,7 +83,9 @@ for pkg in "$PKG_DIR"/*/; do
 done
 
 {
-  printf '{\n  "name": "%s",\n  "packages": [\n' "$(json_escape "$TITLE")"
+  # "generated" (seconds since 1970) lets the app refuse an older menu replayed in place of
+  # a newer one: the signature covers it, so it cannot be changed on the way.
+  printf '{\n  "name": "%s",\n  "generated": %s,\n  "packages": [\n' "$(json_escape "$TITLE")" "${SOURCE_DATE_EPOCH:-$(date +%s)}"
   for i in "${!entries[@]}"; do
     sep=","; [ "$i" -eq $((${#entries[@]} - 1)) ] && sep=""
     printf '    %s%s\n' "${entries[$i]}" "$sep"

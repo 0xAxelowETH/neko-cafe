@@ -23,6 +23,9 @@ env:
   # Raise when the build changes but Node's version does not, so phones get the new build.
   # 1: uncaught errors are printed in the terminal (not sent to logcat).
   NODE_PACKAGE_REVISION: "1"
+  # SHA-256 of node-v$NODE_VERSION.tar.xz (from nodejs.org/dist/v26.15.1/SHASUMS256.txt),
+  # pinned here so the source is checked against a value in this repository.
+  NODE_SHA256: "d8c56403ffefb6540335541eb03261a3bb107ada6f4f5798b39890f35556e1f7"
   NDK_VERSION: "29.0.14206865"  # r29: its libc++ has std::atomic_ref, which V8 needs
 
 jobs:
@@ -36,6 +39,8 @@ jobs:
         arch: [aarch64, x86_64]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # the token is not left in .git/config for later steps
 
       # A finished build is reused until the Node.js version, NDK or recipe changes.
       - name: Reuse an earlier build
@@ -52,6 +57,17 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Download the Node.js source (checked against NODE_SHA256)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          w="build/nodejs-${{ matrix.arch }}"
+          mkdir -p "$w"
+          tarball="node-v$NODE_VERSION.tar.xz"
+          curl -fsSL --retry 3 -o "$w/$tarball" "https://nodejs.org/dist/v$NODE_VERSION/$tarball"
+          echo "$NODE_SHA256  $w/$tarball" | sha256sum -c -
+          # The recipe sees the source folder and does not download it again.
+          tar -xf "$w/$tarball" -C "$w"
 
       - name: Build Node.js ${{ env.NODE_VERSION }} for Android
         if: steps.cache.outputs.cache-hit != 'true'
@@ -76,6 +92,8 @@ jobs:
         arch: [aarch64, x86_64]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # the token is not left in .git/config for later steps
 
       # Packages finished by earlier runs are reused (build.sh skips any whose recipe is
       # unchanged), so a failing recipe can be fixed without rebuilding the others.
@@ -144,6 +162,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # the token is not left in .git/config for later steps
 
       - uses: actions/download-artifact@v4
         continue-on-error: true # a failed architecture has no artifact
@@ -242,6 +262,7 @@ jobs:
             exit 1
           fi
           umask 077
+          trap 'rm -f "$RUNNER_TEMP/menu-key.pem"' EXIT   # removed even when signing fails
           printf '%s\n' "$NEKO_MENU_KEY" > "$RUNNER_TEMP/menu-key.pem"
           openssl dgst -sha256 -sign "$RUNNER_TEMP/menu-key.pem" -out site/index.json.sig site/index.json
           rm -f "$RUNNER_TEMP/menu-key.pem"

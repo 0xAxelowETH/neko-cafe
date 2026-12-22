@@ -159,6 +159,7 @@ class AgentsActivity : CafeScreen() {
                 if (value.isEmpty()) return@setPositiveButton
                 try {
                     AgentKeys.set(this, a.keyVar, value)
+                    forgetCopiedKey(value)
                     Toast.makeText(this, "Saved. New sessions have ${a.keyVar}.", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Could not save the key: ${e.message}", Toast.LENGTH_LONG).show()
@@ -166,15 +167,35 @@ class AgentsActivity : CafeScreen() {
                 rebuild()
             }
             .setNegativeButton("Cancel", null)
-        getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.let { clip ->
-            d.setNeutralButton("Paste") { _, _ -> }
-            val shown = d.show()
-            shown.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                input.setText(clip.getItemAt(0).coerceToText(this).toString().trim())
-            }
-            return
+        // The clipboard is read only when Paste is tapped (Android shows a notice on every read).
+        val cm = getSystemService(ClipboardManager::class.java)
+        val canPaste = cm != null && cm.hasPrimaryClip()
+        if (canPaste) d.setNeutralButton("Paste") { _, _ -> }
+        val shown = d.show()
+        shown.window?.let { w ->
+            // The key never shows up in screenshots, screen recordings or the recent-apps preview,
+            // and taps are ignored while another app draws over the dialog.
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            w.decorView.filterTouchesWhenObscured = true
         }
-        d.show()
+        if (canPaste) {
+            shown.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val clip = cm!!.primaryClip
+                if (clip != null && clip.itemCount > 0) input.setText(clip.getItemAt(0).coerceToText(this).toString().trim())
+            }
+        }
+    }
+
+    /** Once a pasted key is saved, take it off the clipboard so other apps cannot read it later. */
+    private fun forgetCopiedKey(value: String) {
+        val cm = getSystemService(ClipboardManager::class.java) ?: return
+        try {
+            val clip = cm.primaryClip ?: return
+            if (clip.itemCount == 0 || clip.getItemAt(0).coerceToText(this).toString().trim() != value) return
+            if (android.os.Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip()
+            else cm.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+        } catch (_: Exception) {
+        }
     }
 
     private fun remove(a: Agent, installed: Boolean) {

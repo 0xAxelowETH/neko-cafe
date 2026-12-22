@@ -208,7 +208,11 @@ class SettingsActivity : CafeScreen() {
     private fun confirmRestore(uri: Uri) {
         dialog()
             .setTitle("Restore this backup?")
-            .setMessage("Files from the backup are put in your home folder (~). Files with the same name are replaced; other files are kept.")
+            .setMessage(
+                "Files from the backup are put in your home folder (~). Files with the same name are " +
+                    "replaced; other files are kept.\n\nOnly restore a backup you made yourself: it can change " +
+                    "your shell settings (~/.mkshrc) and scripts, which then run in new sessions.",
+            )
             .setPositiveButton("Restore") { _, _ -> restore(uri) }
             .setNegativeButton("Cancel", null)
             .show()

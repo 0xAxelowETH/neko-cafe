@@ -344,6 +344,19 @@ object NekoCli {
             throw NekoException("Cannot reach the Neko Cafe app. Is it open? (${e.message})")
         }
         socket.use { s ->
+            // The socket name is public (abstract namespace): another app could take it first.
+            // Talk only to a server running as this app, before anything (like an API key) is sent.
+            val peer = try {
+                s.peerCredentials.uid
+            } catch (e: IOException) {
+                throw NekoException("Cannot check who answers the bridge (${e.message})")
+            }
+            if (peer != android.os.Process.myUid()) {
+                throw NekoException(
+                    "Another app (uid $peer) answered in place of Neko Cafe; nothing was sent. " +
+                        "Restart Neko Cafe, and uninstall apps you do not trust.",
+                )
+            }
             s.soTimeout = 60_000
             BridgeProtocol.writeRequest(DataOutputStream(s.outputStream), request.toList())
             return BridgeProtocol.readResponse(DataInputStream(s.inputStream))

@@ -9,13 +9,15 @@
  *   - maps a program path in /bin, /usr/bin, ... to $PREFIX/bin or /system/bin, and
  *   - runs scripts whose interpreter lives in such a folder through the mapped interpreter,
  *     just like the kernel would have run them.
- * Everything else goes to the real execve() unchanged.
+ * Everything else goes to the real execve() unchanged. posix_spawn() and posix_spawnp()
+ * (used by Rust, Go and others) get the same treatment before the real ones run.
  *
  * This code runs between fork() and exec() of multi-threaded programs, so it only uses
  * async-signal-safe calls (no malloc, no stdio).
  */
 #include "neko_exec_core.h"
 
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -199,4 +201,75 @@ int execle(const char *path, const char *arg0, ...) {
     char **envp;
     COLLECT_ARGS(arg0, ap, args, envp = va_arg(ap, char **));
     return neko_execve(path, args, envp);
+}
+
+/*
+ * posix_spawn / posix_spawnp. These run in the parent before the child exists, so normal
+ * calls are fine here. The option structures are only passed through, so they are declared
+ * as void pointers (spawn.h hides these functions below API 28, the app's minimum is 24).
+ * Like the real ones, they return an error number instead of setting errno.
+ */
+typedef int (*spawn_fn)(pid_t *, const char *, const void *, const void *, char *const[], char *const[]);
+
+static int neko_spawn(const char *name, int search, pid_t *pid, const char *path, const void *actions,
+                      const void *attr, char *const argv[], char *const envp[]) {
+    spawn_fn real = (spawn_fn) dlsym(RTLD_NEXT, name);
+    if (real == NULL) return ENOSYS;
+    if (path == NULL || path[0] == '\0') return real(pid, path, actions, attr, argv, envp);
+
+    /* posix_spawnp looks a bare name up in PATH; do the same to see what would run. */
+    const char *file = path;
+    char found[PATH_MAX];
+    if (search && strchr(path, '/') == NULL) {
+        const char *path_list = getenv("PATH");
+        if (path_list == NULL) path_list = DEFAULT_PATH;
+        size_t pos = 0;
+        int ok = 0;
+        while (neko_path_next(path_list, &pos, path, found, sizeof(found))) {
+            if (is_runnable(found)) {
+                ok = 1;
+                break;
+            }
+        }
+        if (!ok) return real(pid, path, actions, attr, argv, envp);
+        file = found;
+    }
+
+    const char *prefix = getenv("PREFIX");
+    char mapped[PATH_MAX];
+    const char *target = file;
+    if (neko_map_path(prefix, file, mapped, sizeof(mapped), path_exists, is_runnable)) target = mapped;
+
+    char head[512];
+    ssize_t n = read_head(target, head, sizeof(head));
+    char interp[PATH_MAX], arg[256], interp_mapped[PATH_MAX];
+    if (n > 2 && neko_parse_shebang(head, (size_t) n, interp, sizeof(interp), arg, sizeof(arg)) &&
+        neko_map_path(prefix, interp, interp_mapped, sizeof(interp_mapped), path_exists, is_runnable)) {
+        size_t argc = 0;
+        while (argv != NULL && argv[argc] != NULL) argc++;
+        if (argc > 65536) return E2BIG;
+        char *new_argv[argc + 3];
+        size_t k = 0;
+        new_argv[k++] = interp_mapped;
+        if (arg[0] != '\0') new_argv[k++] = arg;
+        new_argv[k++] = (char *) target;
+        for (size_t i = 1; i < argc; i++) new_argv[k++] = argv[i];
+        new_argv[k] = NULL;
+        return real(pid, interp_mapped, actions, attr, new_argv, envp);
+    }
+    /* Nothing to change: let the real function do exactly what it would have done. */
+    if (target == file) return real(pid, path, actions, attr, argv, envp);
+    return real(pid, target, actions, attr, argv, envp);
+}
+
+__attribute__((visibility("default")))
+int posix_spawn(pid_t *pid, const char *path, const void *actions, const void *attr,
+                char *const argv[], char *const envp[]) {
+    return neko_spawn("posix_spawn", 0, pid, path, actions, attr, argv, envp);
+}
+
+__attribute__((visibility("default")))
+int posix_spawnp(pid_t *pid, const char *file, const void *actions, const void *attr,
+                 char *const argv[], char *const envp[]) {
+    return neko_spawn("posix_spawnp", 1, pid, file, actions, attr, argv, envp);
 }

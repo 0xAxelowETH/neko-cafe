@@ -81,7 +81,8 @@ object ShellEnvironment {
         val shim = File(context.applicationInfo.nativeLibraryDir, "libnekoexec.so")
         if (shim.isFile) env["LD_PRELOAD"] = shim.absolutePath
         // API keys stored with `neko agent key` (encrypted with the Android Keystore).
-        for ((name, value) in AgentKeys.all(context)) env[name] = value
+        // They never replace a variable the terminal has set (PATH, LD_PRELOAD, ...).
+        for ((name, value) in AgentKeys.all(context)) if (name !in env) env[name] = value
         // Libraries of packages are found through the RUNPATH they are built with
         // ($PREFIX/lib). LD_LIBRARY_PATH is not set on purpose: it would also apply to
         // Android's own programs and could make them load an incompatible library.

@@ -128,11 +128,11 @@ class PackageManager(
         val tmp = File(stateDir, "index.json.part")
         val sigTmp = File(stateDir, "index.json.sig.part")
         try {
-            fetcher.download(url, tmp) { _, _ -> }
+            fetcher.download(url, tmp, limited(MAX_MENU_BYTES, "The menu"))
             val key = source()?.let { signingKeys[it.trimEnd('/')] }
             if (key != null) {
                 try {
-                    fetcher.download("$url.sig", sigTmp) { _, _ -> }
+                    fetcher.download("$url.sig", sigTmp, limited(MAX_SIGNATURE_BYTES, "The menu's signature"))
                 } catch (e: IOException) {
                     throw NekoException("Could not fetch the menu's signature from $url.sig\n(${e.message})")
                 }
@@ -147,6 +147,21 @@ class PackageManager(
                 PackageIndex.parse(tmp.readText())
             } catch (e: Exception) {
                 throw NekoException("The menu at $url is not valid: ${e.message}")
+            }
+            // A signed menu cannot be altered, but an old one could be served again in place of
+            // the current one, to keep you on versions with known problems. Refuse to go back.
+            if (key != null) {
+                val previous = try {
+                    if (indexFile.exists()) PackageIndex.parse(indexFile.readText()).generated else 0
+                } catch (_: Exception) {
+                    0
+                }
+                if (index.generated < previous) {
+                    throw NekoException(
+                        "The menu from $url is older than the one you already have, so it was not used.\n" +
+                            "Someone may be serving an old copy. Please try again later."
+                    )
+                }
             }
             if (!tmp.renameTo(indexFile)) {
                 indexFile.delete()
@@ -257,7 +272,10 @@ class PackageManager(
         try {
             out.step("Brewing ${pkg.name} ${pkg.version}")
             try {
+                // The menu gives the exact size; a download that grows past it is not the package.
+                val stopAtSize = limited(file.size, "The download of ${pkg.name}")
                 fetcher.download(url, archive) { done, total ->
+                    stopAtSize(done, total)
                     out.progress(done, if (total > 0) total else file.size)
                 }
             } catch (e: IOException) {
@@ -339,6 +357,15 @@ class PackageManager(
 
     companion object {
         /** The official menu, published by .github/workflows/packages.yml. */
+        /** Largest menu and signature accepted, so a bad source cannot fill memory or storage. */
+        const val MAX_MENU_BYTES = 16L * 1024 * 1024
+        const val MAX_SIGNATURE_BYTES = 4L * 1024
+
+        /** A download progress callback that stops the download once it passes [max] bytes. */
+        fun limited(max: Long, what: String): (Long, Long) -> Unit = { done, _ ->
+            if (max > 0 && done > max) throw IOException("$what is larger than expected ($max bytes); stopped")
+        }
+
         const val OFFICIAL_SOURCE = "https://0xaxeloweth.github.io/neko-cafe"
 
         /**

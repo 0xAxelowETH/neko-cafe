@@ -41,6 +41,7 @@ class TarExtractor(
 
             when (type) {
                 'L' -> { // GNU long name: the data block holds the real name of the next entry
+                    if (size > MAX_LONG_NAME) throw UnsafeEntryException("Refusing a file name of $size bytes")
                     longName = String(readData(input, size), Charsets.UTF_8).trimEnd('\u0000')
                     continue
                 }
@@ -208,6 +209,7 @@ class TarExtractor(
 
     companion object {
         private const val BLOCK = 512
+        private const val MAX_LONG_NAME = 64L * 1024
 
         private fun androidSymlink(target: String, link: File) {
             android.system.Os.symlink(target, link.path)

@@ -492,6 +492,46 @@ class PackageManagerTest {
     }
 
     @Test
+    fun refusesAnOlderSignedMenu() {
+        val key = newKey()
+        val signed = signedManager(key)
+        val index = File(repo, "index.json")
+        fun serve(generated: Long) {
+            index.writeText(MiniJson.stringify(mapOf("name" to "Test menu", "generated" to generated, "packages" to packages)))
+            File(repo, "index.json.sig").writeBytes(sign(key, index.readBytes()))
+        }
+        publish("hello", "1.0", archive = tarGz("bin/hello" to "hi"))
+        serve(2000)
+        assertEquals(2000L, signed.refresh().generated)
+
+        serve(1000) // an old menu, validly signed, served again
+        try {
+            signed.refresh(); fail("an older menu must be refused")
+        } catch (e: NekoException) {
+            assertTrue(e.message!!, e.message!!.contains("older"))
+        }
+        assertEquals(2000L, signed.index().generated) // the newer one is kept
+
+        serve(3000)
+        assertEquals(3000L, signed.refresh().generated)
+    }
+
+    @Test
+    fun stopsADownloadLargerThanTheMenuSays() {
+        val archive = tarGz("bin/hello" to "x".repeat(5000))
+        publish("hello", "1.0", archive = archive)
+        val index = File(repo, "index.json")
+        index.writeText(index.readText().replace("\"size\":${archive.size}", "\"size\":10"))
+        pm.refresh()
+        try {
+            pm.order(listOf("hello")); fail("an oversized download must be stopped")
+        } catch (e: NekoException) {
+            assertTrue(e.message!!, e.message!!.contains("larger than expected"))
+        }
+        assertFalse(File(prefix, "bin/hello").exists())
+    }
+
+    @Test
     fun otherSourcesNeedNoSignature() {
         publish("hello", "1.0", archive = tarGz("bin/hello" to "hi"))
         assertFalse(pm.isSignedSource())

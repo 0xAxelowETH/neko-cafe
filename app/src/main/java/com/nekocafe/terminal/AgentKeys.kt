@@ -24,7 +24,14 @@ object AgentKeys {
     private const val GCM_TAG_BITS = 128
     private val NAME = Regex("[A-Z_][A-Z0-9_]{0,63}")
 
-    fun isValidName(name: String) = NAME.matches(name)
+    /** Variables the terminal itself needs; a key with one of these names would break sessions. */
+    private val RESERVED = setOf(
+        "PATH", "HOME", "PREFIX", "TMPDIR", "SHELL", "ENV", "TERM", "COLORTERM", "LANG", "PWD", "USER",
+        "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "CLASSPATH", "BOOTCLASSPATH",
+    )
+
+    fun isValidName(name: String) = NAME.matches(name) && name !in RESERVED &&
+        !name.startsWith("NEKO_") && !name.startsWith("ANDROID_") && !name.startsWith("LD_")
 
     private fun dir(context: Context) = File(context.filesDir, "agent-keys")
 

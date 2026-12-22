@@ -107,6 +107,19 @@ not for publishing: anyone has that key, and Android refuses updates signed by a
 4. To publish: add `.github/release-notes/v<versionName>.md`, then push the tag
    `v<versionName>`; CI builds, verifies and attaches the signed APK to a new GitHub Release.
 
+## Keeping secrets out of the repository
+
+The release keystore, `keystore.properties`, the private menu key and any API key stay outside
+the repository; `.gitignore` covers them. `tools/check-secrets.sh` fails when a tracked file looks
+like a private key, a keystore, an API token or a signing password. CI runs it on every push,
+and it can also stop a commit on your machine:
+
+```sh
+git config core.hooksPath tools/git-hooks
+```
+
+If a secret was ever pushed, rotate it: removing it from a later commit does not take it back.
+
 ## Device tests
 
 `.github/workflows/device-test.yml` builds the debug APK, starts Android 10 and Android 15

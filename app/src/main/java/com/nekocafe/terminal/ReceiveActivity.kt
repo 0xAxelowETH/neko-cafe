@@ -32,18 +32,23 @@ class ReceiveActivity : Activity() {
             return
         }
         val dir = File(filesDir, "home/downloads").apply { mkdirs() }
+        if (uris.isNotEmpty()) Toast.makeText(this, "Saving to ~/downloads…", Toast.LENGTH_SHORT).show()
         val main = Handler(Looper.getMainLooper())
         thread(name = "NekoReceive") {
             val saved = ArrayList<String>()
             var failed = 0
+            var budget = MAX_SHARE_BYTES
             for (uri in uris) {
+                var target: File? = null
                 try {
-                    val target = uniqueFile(dir, safeName(displayName(uri) ?: "shared-file"))
+                    val file = uniqueFile(dir, safeName(displayName(uri) ?: "shared-file"))
+                    target = file
                     contentResolver.openInputStream(uri)?.use { input ->
-                        target.outputStream().use { input.copyTo(it) }
+                        file.outputStream().use { budget -= copyLimited(input, it, budget, dir) }
                     } ?: throw java.io.IOException("unreadable")
-                    saved += target.name
+                    saved += file.name
                 } catch (_: Exception) {
+                    target?.delete() // no half-written files
                     failed++
                 }
             }
@@ -72,8 +77,36 @@ class ReceiveActivity : Activity() {
             Intent.ACTION_SEND -> parcelable(intent)?.let { result += it }
             Intent.ACTION_SEND_MULTIPLE -> result += parcelableList(intent)
         }
-        // Only content:// links: a file:// path could point into this app's own private files.
-        return result.filter { it.scheme == "content" }
+        // Only content:// links from other apps: a file:// path, or a link to one of this app's
+        // own providers, could make this screen copy the app's private files on someone's behalf.
+        return result.filter { it.scheme == "content" && !isOwnProvider(it) }
+    }
+
+    private fun isOwnProvider(uri: Uri): Boolean {
+        val authority = uri.authority ?: return true
+        if (authority.substringAfterLast('@').startsWith(packageName)) return true
+        return try {
+            packageManager.resolveContentProvider(authority.substringAfterLast('@'), 0)?.packageName == packageName
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Copies at most [budget] bytes and stops early if storage runs low, so a share (which any
+     * app can start without asking) cannot fill the phone. Returns the bytes copied.
+     */
+    private fun copyLimited(input: java.io.InputStream, out: java.io.OutputStream, budget: Long, dir: File): Long {
+        val buf = ByteArray(64 * 1024)
+        var copied = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return copied
+            copied += n
+            if (copied > budget) throw java.io.IOException("too large")
+            if (copied % (8L * 1024 * 1024) < n && dir.usableSpace < MIN_FREE_BYTES) throw java.io.IOException("storage full")
+            out.write(buf, 0, n)
+        }
     }
 
     private fun parcelable(intent: Intent): Uri? =
@@ -101,10 +134,16 @@ class ReceiveActivity : Activity() {
     }
 
     companion object {
+        /** At most this much is saved from one share, and never past [MIN_FREE_BYTES] free. */
+        const val MAX_SHARE_BYTES = 4L * 1024 * 1024 * 1024
+        const val MIN_FREE_BYTES = 256L * 1024 * 1024
+
         /** A plain file name: no folders, no hidden or special names, nothing unprintable. */
         fun safeName(raw: String): String {
             val name = raw.substringAfterLast('/').substringAfterLast('\\')
                 .replace(Regex("[\\u0000-\\u001f\\u007f:*?\"<>|]"), "_")
+                // Direction overrides can make "photo\u202Egnp.sh" look like "photohs.png".
+                .replace(Regex("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]"), "")
                 .trim().trimStart('.')
                 .take(120)
             return name.ifEmpty { "shared-file" }

@@ -6,6 +6,7 @@ package com.nekocafe.terminal.pkg
  * ```json
  * {
  *   "name": "Neko Cafe main menu",
+ *   "generated": 1766448000,
  *   "packages": [
  *     {
  *       "name": "hello-neko",
@@ -21,8 +22,9 @@ package com.nekocafe.terminal.pkg
  * ```
  * "files" is keyed by architecture (aarch64, arm, x86_64, i686) or "all" for
  * architecture-independent packages. URLs may be relative to the index URL.
+ * "generated" (optional, seconds since 1970) is when the menu was made; see [PackageManager.refresh].
  */
-class PackageIndex(val title: String, val packages: Map<String, PackageInfo>) {
+class PackageIndex(val title: String, val packages: Map<String, PackageInfo>, val generated: Long = 0) {
 
     operator fun get(name: String): PackageInfo? = packages[name]
 
@@ -39,7 +41,8 @@ class PackageIndex(val title: String, val packages: Map<String, PackageInfo>) {
                 val info = PackageInfo.fromJson(p)
                 packages[info.name] = info
             }
-            return PackageIndex(title, packages)
+            val generated = (root["generated"] as? Number)?.toLong()?.coerceAtLeast(0) ?: 0
+            return PackageIndex(title, packages, generated)
         }
     }
 }

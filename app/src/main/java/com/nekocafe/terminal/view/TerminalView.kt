@@ -51,6 +51,11 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
         fun readAlt(): Boolean
         /** A link (http/https URL) on the screen was tapped. */
         fun onLinkTapped(url: String) {}
+        /**
+         * Text with several lines is about to be pasted into a program that would run each line
+         * as it arrives (no bracketed paste); call [proceed] to paste it.
+         */
+        fun confirmMultilinePaste(lines: Int, proceed: () -> Unit) = proceed()
     }
 
     var listener: Listener? = null
@@ -93,10 +98,13 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
 
     val currentTextSize: Float get() = textPaint.textSize
 
+    /** The text size before any zoom. */
+    val defaultTextSize: Float get() = sp(13f)
+
     init {
         isFocusable = true
         isFocusableInTouchMode = true
-        applyTextSize(sp(13f))
+        applyTextSize(defaultTextSize)
     }
 
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
@@ -728,11 +736,18 @@ class TerminalView(context: Context, attrs: AttributeSet? = null) : View(context
     fun paste(text: String) {
         val s = session ?: return
         val emu = s.emulator ?: return
-        var t = text.replace("\r\n", "\r").replace('\n', '\r')
-        if (emu.bracketedPaste) t = "\u001b[200~$t\u001b[201~"
-        clearSelection()
-        s.write(t)
-        scrollToBottom()
+        // No escape sequences from the clipboard: "ESC[201~" inside the text would end a
+        // bracketed paste early and let the rest run as typed commands.
+        val clean = text.replace("\u001b", "")
+        val lines = clean.trimEnd('\n', '\r').count { it == '\n' } + 1
+        val doPaste = {
+            var t = clean.replace("\r\n", "\r").replace('\n', '\r')
+            if (emu.bracketedPaste) t = "\u001b[200~$t\u001b[201~"
+            clearSelection()
+            s.write(t)
+            scrollToBottom()
+        }
+        if (lines > 1 && !emu.bracketedPaste) listener?.confirmMultilinePaste(lines, doPaste) ?: doPaste() else doPaste()
     }
 
     /** All text (history + screen) for copying. */

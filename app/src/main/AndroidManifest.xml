@@ -26,6 +26,7 @@
         android:allowBackup="false"
         android:requestLegacyExternalStorage="true"
         android:resizeableActivity="true"
+        android:taskAffinity=""
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.NekoCafe">

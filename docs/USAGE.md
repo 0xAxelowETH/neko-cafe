@@ -227,6 +227,12 @@ changed on the way (`pkg` warns you).
 | `wget`            | Downloads files from the web                              |
 | `make`            | GNU make                                                  |
 | `libarchive`      | `unzip`, `bsdtar` (also makes zip and 7z), `bsdcpio`      |
+| `zip`             | Makes `.zip` archives (`zip -r site.zip site/`)           |
+| `zstd`            | Fast `.zst` compression (`zstd`, `unzstd`, `zstdcat`)     |
+| `tree`            | Shows folders as a tree                                   |
+| `rsync`           | Copies and syncs folders, locally or over ssh             |
+| `file`            | Tells what a file is (text, image, program, archive)      |
+| `lua`             | Lua 5.4 scripting language (`lua`, `luac`)                |
 | `ca-certificates` | Trusted certificates for HTTPS (installed automatically)  |
 | `hello-neko`      | A small sample package                                    |
 

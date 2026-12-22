@@ -99,4 +99,13 @@ class EmulatorTest {
         assertEquals(1L, screen.linesMovedUp)
         assertEquals("1", screen.externalLine(-1).text())
     }
+
+    @Test
+    fun titleDropsControlAndDirectionCharactersAndIsShort() {
+        val emu = emulator()
+        emu.append("\u001b]0;safe\u202Etxt.exe\u0007".toByteArray())
+        assertEquals("safetxt.exe", emu.title)
+        emu.append(("\u001b]2;" + "x".repeat(500) + "\u001b\\").toByteArray())
+        assertEquals(120, emu.title.length)
+    }
 }

@@ -20,10 +20,31 @@ static void throw_runtime(JNIEnv *env, const char *msg) {
     if (cls != NULL) (*env)->ThrowNew(env, cls, msg);
 }
 
+/*
+ * A Java string as standard UTF-8. (GetStringUTFChars gives "modified UTF-8", which writes
+ * characters outside the BMP, such as emoji, as two 3-byte halves that programs reject.)
+ */
 static char *dup_jstring(JNIEnv *env, jstring s) {
-    const char *utf = (*env)->GetStringUTFChars(env, s, NULL);
-    char *copy = strdup(utf);
-    (*env)->ReleaseStringUTFChars(env, s, utf);
+    if (s == NULL) return strdup("");
+    jclass string_class = (*env)->FindClass(env, "java/lang/String");
+    if (string_class == NULL) return NULL;
+    jmethodID get_bytes = (*env)->GetMethodID(env, string_class, "getBytes", "(Ljava/lang/String;)[B");
+    jstring charset = (*env)->NewStringUTF(env, "UTF-8");
+    jbyteArray bytes = get_bytes && charset ? (jbyteArray) (*env)->CallObjectMethod(env, s, get_bytes, charset) : NULL;
+    char *copy = NULL;
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+    } else if (bytes != NULL) {
+        jsize n = (*env)->GetArrayLength(env, bytes);
+        copy = malloc((size_t) n + 1);
+        if (copy != NULL) {
+            (*env)->GetByteArrayRegion(env, bytes, 0, n, (jbyte *) copy);
+            copy[n] = '\0';
+        }
+    }
+    if (bytes != NULL) (*env)->DeleteLocalRef(env, bytes);
+    if (charset != NULL) (*env)->DeleteLocalRef(env, charset);
+    (*env)->DeleteLocalRef(env, string_class);
     return copy;
 }
 
@@ -34,7 +55,12 @@ static char **to_c_array(JNIEnv *env, jobjectArray arr) {
     for (jsize i = 0; i < n; i++) {
         jstring s = (jstring) (*env)->GetObjectArrayElement(env, arr, i);
         out[i] = dup_jstring(env, s);
-        (*env)->DeleteLocalRef(env, s);
+        if (s != NULL) (*env)->DeleteLocalRef(env, s);
+        if (out[i] == NULL) { /* out of memory: give up rather than pass a shortened list */
+            for (jsize j = 0; j < i; j++) free(out[j]);
+            free(out);
+            return NULL;
+        }
     }
     out[n] = NULL;
     return out;

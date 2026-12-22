@@ -30,6 +30,7 @@ echo "== Opening the app"
 adb shell pm grant "$PKG" android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || true
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell am start -W -n "$PKG/.MainActivity" || exit 1
 for _ in $(seq 1 60); do
   asapp "test -x files/usr/bin/pkg" && break

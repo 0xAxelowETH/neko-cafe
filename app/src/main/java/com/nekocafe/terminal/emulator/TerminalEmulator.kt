@@ -258,7 +258,7 @@ class TerminalEmulator(columns: Int, rows: Int, private val reply: (ByteArray) -
             if (sep > 0) {
                 when (s.substring(0, sep).toIntOrNull()) {
                     0, 2 -> {
-                        title = s.substring(sep + 1)
+                        title = cleanTitle(s.substring(sep + 1))
                         onTitleChanged?.invoke(title)
                     }
                 }
@@ -643,6 +643,14 @@ class TerminalEmulator(columns: Int, rows: Int, private val reply: (ByteArray) -
         cursorVisible = true; appCursorKeys = false
     }
 
+    /**
+     * A program sets the title freely; it is shown in the tabs and menus, so keep it to one
+     * short line without control characters or direction overrides that could disguise text.
+     */
+    private fun cleanTitle(raw: String): String =
+        raw.replace(Regex("[\\u0000-\\u001f\\u007f-\\u009f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]"), "")
+            .trim().take(MAX_TITLE)
+
     private fun sendReply(s: String) = reply(s.toByteArray(Charsets.UTF_8))
 
     companion object {
@@ -653,6 +661,7 @@ class TerminalEmulator(columns: Int, rows: Int, private val reply: (ByteArray) -
         private const val STATE_NORMAL = 0
         private const val STATE_ESC = 1
         private const val STATE_CSI = 2
+        private const val MAX_TITLE = 120
         private const val STATE_OSC = 3
         private const val STATE_OSC_ESC = 4
         private const val STATE_SKIP_ONE = 5
