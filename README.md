@@ -1,3 +1,5 @@
+<h1 align="center">DYOR...!!!!</h1>
+
 # Neko Cafe — A Cozy Terminal for Android
 
 ```
