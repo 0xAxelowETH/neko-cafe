@@ -25,13 +25,11 @@ static inline struct passwd *neko_getpwuid(uid_t uid) {
 }
 #define getpwuid neko_getpwuid
 /* getdtablesize() does not exist on Android: the limit on open files. */
-#include <limits.h>
-#include <sys/resource.h>
+/* (sysconf, not getrlimit: <sys/resource.h> brings in select(), which openssh's
+   curve25519 code uses as a name of its own.) */
 static inline int neko_getdtablesize(void) {
-  struct rlimit r;
-  if (getrlimit(RLIMIT_NOFILE, &r) == 0 && r.rlim_cur != RLIM_INFINITY && r.rlim_cur < INT_MAX)
-    return (int) r.rlim_cur;
-  return 1024;
+  long n = sysconf(_SC_OPEN_MAX);
+  return n > 0 && n < 0x7fffffff ? (int) n : 1024;
 }
 #define getdtablesize neko_getdtablesize
 /* bionic's bzero is a macro; openssh takes its address, so give it a real function. */
@@ -55,6 +53,10 @@ int getrrsetbyname(const char *hostname, unsigned int rdclass, unsigned int rdty
 void freerrset(struct rrsetinfo *rrset) { free(rrset); }
 #endif
 C
+  # The curve25519 code has a private function named select(); with the headers below
+  # forced in, it clashes with the socket select(). Rename the private one.
+  sed -i 's/\bselect(/c25519_select(/g' smult_curve25519_ref.c
+  grep -q 'c25519_select(' smult_curve25519_ref.c
   configure_android --sysconfdir="$NEKO_PREFIX/etc/ssh" --with-ssl-dir="$DEV" --with-zlib \
     --without-pam --without-selinux --without-kerberos5 --without-libedit \
     --without-security-key-builtin --disable-strip --disable-lastlog --disable-utmp \
