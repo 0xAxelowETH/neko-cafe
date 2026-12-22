@@ -147,10 +147,15 @@ not for publishing: anyone has that key, and Android refuses updates signed by a
    keyAlias=neko
    keyPassword=...
    ```
-   For CI, set the environment variables `NEKO_KEYSTORE`, `NEKO_KEYSTORE_PASSWORD`,
-   `NEKO_KEY_ALIAS` and `NEKO_KEY_PASSWORD` instead.
+   Elsewhere, set the environment variables `NEKO_KEYSTORE`, `NEKO_KEYSTORE_PASSWORD`,
+   `NEKO_KEY_ALIAS` and `NEKO_KEY_PASSWORD` instead. On GitHub Actions, store them as the
+   repository secrets `NEKO_KEYSTORE_BASE64` (the keystore file, base64-encoded),
+   `NEKO_KEYSTORE_PASSWORD`, `NEKO_KEY_ALIAS` and `NEKO_KEY_PASSWORD`; the build checks that the
+   release APK carries the expected certificate (`RELEASE_CERT_SHA256` in `build.yml`).
 3. `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
    Increase `versionCode` in `app/build.gradle.kts` for every release you publish.
+4. To publish: add `.github/release-notes/v<versionName>.md`, then push the tag
+   `v<versionName>`; CI builds, verifies and attaches the signed APK to a new GitHub Release.
 
 ### Device tests
 

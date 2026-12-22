@@ -5,9 +5,19 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  # SHA-256 of the release certificate. The build refuses to publish an APK signed with
+  # anything else (for example the debug key, if the secrets were missing).
+  RELEASE_CERT_SHA256: 1bb534a771cbbf92797c37899c01db991ea8eb3c3be7ee17c9227bcf693fcd59
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # to publish a GitHub Release for a v* tag
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +54,61 @@ jobs:
         with:
           name: neko-cafe-debug
           path: app/build/outputs/apk/debug/*.apk
+
+      # Signed with the release key from the repository secrets. Secrets are not available
+      # to pull requests from forks, so this step only runs where they are.
+      - name: Build the signed release APK
+        id: release
+        if: github.event_name != 'pull_request'
+        env:
+          NEKO_KEYSTORE_BASE64: ${{ secrets.NEKO_KEYSTORE_BASE64 }}
+          NEKO_KEYSTORE_PASSWORD: ${{ secrets.NEKO_KEYSTORE_PASSWORD }}
+          NEKO_KEY_ALIAS: ${{ secrets.NEKO_KEY_ALIAS }}
+          NEKO_KEY_PASSWORD: ${{ secrets.NEKO_KEY_PASSWORD }}
+        run: |
+          if [ -z "$NEKO_KEYSTORE_BASE64" ]; then
+            echo "::notice::No release key in this repository's secrets; skipping the release APK."
+            exit 0
+          fi
+          export NEKO_KEYSTORE="$RUNNER_TEMP/neko-release.jks"
+          printf '%s' "$NEKO_KEYSTORE_BASE64" | base64 -d > "$NEKO_KEYSTORE"
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$NEKO_KEYSTORE"
+
+          apk=app/build/outputs/apk/release/app-release.apk
+          signer="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          if [ "$signer" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error::The release APK is signed with an unexpected certificate ($signer)."
+            exit 1
+          fi
+          version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)"
+          cp "$apk" "neko-cafe-$version.apk"
+          echo "apk=neko-cafe-$version.apk" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.apk != ''
+        with:
+          name: neko-cafe-release
+          path: ${{ steps.release.outputs.apk }}
+
+      # Pushing a tag such as v1.1 publishes a GitHub Release with the signed APK.
+      # Notes come from .github/release-notes/<tag>.md; a first line of
+      # "<!-- prerelease -->" marks it as a pre-release.
+      - name: Publish the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && steps.release.outputs.apk != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          [ "$TAG" = "v${{ steps.release.outputs.version }}" ] ||
+            { echo "::error::Tag $TAG does not match versionName ${{ steps.release.outputs.version }}"; exit 1; }
+          notes=".github/release-notes/$TAG.md"
+          [ -f "$notes" ] || { echo "::error::Missing $notes"; exit 1; }
+          flags=()
+          head -n 1 "$notes" | grep -q 'prerelease' && flags+=(--prerelease)
+          gh release create "$TAG" "${{ steps.release.outputs.apk }}" \
+            --title "Neko Cafe ${{ steps.release.outputs.version }}" --notes-file "$notes" "${flags[@]}"
 
       - uses: actions/upload-artifact@v4
         if: failure()
