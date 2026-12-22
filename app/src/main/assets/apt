@@ -1,0 +1,21 @@
+#!/system/bin/sh
+# apt - common apt commands for Neko Cafe, handled by `pkg` / `neko`.
+# This file is reinstalled by the app on every start; edits here will be overwritten.
+
+cmd="$1"
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  list)
+    case " $* " in
+      *" --installed "*) exec neko list ;;
+      *) exec neko menu ;;
+    esac
+    ;;
+  ""|help|-h|--help)
+    echo "apt in Neko Cafe understands: update, upgrade, install, reinstall, remove, purge,"
+    echo "search, show, list [--installed], autoclean, clean. Run 'pkg help' for details."
+    ;;
+  autoremove) echo "Nothing to remove: neko removes a package's files when you uninstall it." ;;
+  *) exec pkg "$cmd" "$@" ;;
+esac

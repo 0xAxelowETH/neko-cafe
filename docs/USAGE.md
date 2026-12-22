@@ -26,37 +26,118 @@ The extra keys rows above the keyboard have **ESC**, **TAB**, **CTRL**, **ALT**,
 **HOME**/**END**, **PGUP**/**PGDN**, `/` and `-`. Tap **CTRL** and then a letter for a control key: CTRL then `c` stops the
 running program, CTRL then `d` ends input (and closes the shell at an empty prompt).
 
-## 2. Installing software
+## 2. Installing software with `pkg`
 
 Software comes from the Neko Cafe menu, published at
-`https://0xaxeloweth.github.io/neko-cafe`. Both `pkg` and `neko` work; use whichever you
-prefer.
+`https://0xaxeloweth.github.io/neko-cafe` (already set up on first start). `pkg` is the
+everyday command; `neko` is the same package manager with cafe-themed names, and `apt`
+accepts the common apt commands. All three install from the same menu.
+
+### 2.1 Your first install (step by step)
 
 ```sh
-pkg update              # fetch the latest menu (do this first)
-pkg search node         # find packages
-pkg install nodejs      # install a package and what it needs
-pkg list-installed      # what is installed
-pkg show nodejs         # details of a package
-pkg upgrade             # update everything
-pkg uninstall nodejs    # remove a package
+pkg update                 # 1. fetch the latest menu (always do this first)
+pkg search node            # 2. find what you need
+pkg show nodejs            # 3. read about it: version, size, dependencies
+pkg install nodejs         # 4. install it (dependencies come along)
+node --version             # 5. use it
 ```
 
-| `pkg`                 | `neko` (cafe words)       |
-|-----------------------|---------------------------|
-| `pkg update`          | `neko refresh`            |
-| `pkg install <name>`  | `neko order <name>`       |
-| `pkg uninstall <name>`| `neko remove <name>`      |
-| `pkg search <term>`   | `neko menu <term>`        |
-| `pkg list-installed`  | `neko list`               |
-| `pkg show <name>`     | `neko info <name>`        |
-| `pkg upgrade`         | `neko refresh && neko upgrade` |
-| `pkg source <url>`    | `neko source <url>`       |
+What you see while installing:
 
-Packages install into `$PREFIX` (`/data/data/com.nekocafe.terminal/files/usr`). No root is
-needed, and uninstalling the app removes everything.
+```
+Order: nodejs
+==> Brewing nodejs 26.15.1
+  [##########----------]  52%  24.1 MB / 46.3 MB
+=^.^= Enjoy!
+```
 
-### What is on the menu
+Every download is checked against the SHA-256 checksum on the menu before anything is
+installed, so a broken or altered download is refused.
+
+### 2.2 Keeping things up to date
+
+```sh
+pkg upgrade                # fetch the menu, then update every installed package
+```
+
+Run it now and then (once a week is plenty). `pkg update` alone only fetches the menu and
+tells you what can be updated; `pkg upgrade` also installs the updates. Programs keep working
+while they are being upgraded.
+
+### 2.3 Finding packages
+
+```sh
+pkg list-all               # everything on the menu
+pkg search json            # search names and descriptions
+pkg list-installed         # what you have installed
+pkg show <name>            # details of one package
+pkg files <name>           # every file an installed package put in $PREFIX
+```
+
+In the menu, `[installed]` marks what you have, `[update: 1.0 -> 1.1]` an available update,
+and `[not for aarch64]` a package that has no build for your phone's CPU.
+
+### 2.4 Removing and repairing
+
+```sh
+pkg uninstall <name>       # remove a package and all of its files
+pkg reinstall <name>       # install again, e.g. after deleting one of its files by mistake
+pkg clean                  # delete leftover downloads from interrupted installs
+```
+
+Removing a package that another installed package needs is refused; the message names the
+packages that need it. `neko remove --force <name>` removes it anyway.
+
+### 2.5 Installing several packages at once
+
+```sh
+pkg install nodejs hello-neko
+pkg install -y nodejs      # -y is accepted (pkg never stops to ask)
+pkg update && pkg upgrade  # chain commands with &&
+```
+
+### 2.6 Command reference
+
+| `pkg` command          | Short    | `neko` equivalent        | `apt` equivalent         |
+|------------------------|----------|--------------------------|--------------------------|
+| `pkg update`           |          | `neko refresh`           | `apt update`             |
+| `pkg upgrade`          | `up`     | `neko refresh && neko upgrade` | `apt upgrade`      |
+| `pkg install <pkg>`    | `i`, `add` | `neko order <pkg>`     | `apt install <pkg>`      |
+| `pkg reinstall <pkg>`  |          | `neko order --reinstall <pkg>` | `apt reinstall <pkg>` |
+| `pkg uninstall <pkg>`  | `rm`, `remove` | `neko remove <pkg>` | `apt remove <pkg>`       |
+| `pkg search <term>`    | `s`      | `neko menu <term>`       | `apt search <term>`      |
+| `pkg list-all`         | `la`     | `neko menu`              | `apt list`               |
+| `pkg list-installed`   | `li`     | `neko list`              | `apt list --installed`   |
+| `pkg show <pkg>`       | `info`   | `neko info <pkg>`        | `apt show <pkg>`         |
+| `pkg files <pkg>`      |          | `neko files <pkg>`       |                          |
+| `pkg clean`            | `autoclean` | `neko clean`          | `apt clean`              |
+| `pkg source [url]`     |          | `neko source [url]`      |                          |
+| `pkg help`             |          | `neko help`              | `apt help`               |
+
+`neko about` shows the app version, folders, package source, Android version and CPU type.
+
+### 2.7 Where packages go
+
+Packages install into `$PREFIX` (`/data/data/com.nekocafe.terminal/files/usr`): programs in
+`$PREFIX/bin` (already on your `PATH`), libraries in `$PREFIX/lib`, data in `$PREFIX/share`.
+No root is needed, and uninstalling the app removes everything. The package manager keeps
+its records in `$PREFIX/var/lib/neko` and the menu address in `$PREFIX/etc/neko/sources`.
+
+### 2.8 Using another menu
+
+Anyone can publish a menu (see the README, *Publishing a menu*). To use one:
+
+```sh
+pkg source https://example.com/my-menu   # set it
+pkg update                               # fetch it
+pkg source https://0xaxeloweth.github.io/neko-cafe   # back to the official menu
+```
+
+Use `https://` addresses only: over plain `http://` a menu and its checksums could be
+changed on the way (`pkg` warns you).
+
+### 2.9 What is on the menu
 
 | Package      | What you get                                     |
 |--------------|--------------------------------------------------|

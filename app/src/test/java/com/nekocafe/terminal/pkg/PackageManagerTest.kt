@@ -94,6 +94,23 @@ class PackageManagerTest {
     }
 
     @Test
+    fun listsFilesOfAnInstalledPackageAndCleansLeftovers() {
+        publish("hello", "1.0", archive = tarGz("./bin/hello" to "hi\n", "./share/hello/README" to "x"))
+        pm.refresh()
+        pm.order(listOf("hello"))
+        assertEquals(setOf("bin/hello", "share/hello/README"), pm.filesOf("hello").toSet())
+        assertTrue(pm.filesOf("missing").isEmpty())
+        assertTrue(pm.filesOf("../hello").isEmpty())
+
+        assertEquals(0L, pm.clean())
+        val leftover = File(prefix, "var/lib/neko/cache/old-1.0.tar.gz")
+        leftover.parentFile!!.mkdirs()
+        leftover.writeText("12345")
+        assertEquals(5L, pm.clean())
+        assertTrue(!leftover.exists())
+    }
+
+    @Test
     fun installsDependenciesFirst() {
         publish("libcat", "2.0", archive = tarGz("lib/libcat.so" to "lib"))
         publish("purr", "1.0", depends = listOf("libcat"), archive = tarGz("bin/purr" to "purr"))

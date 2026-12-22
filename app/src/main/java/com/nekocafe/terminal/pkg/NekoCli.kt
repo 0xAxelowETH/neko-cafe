@@ -69,6 +69,8 @@ object NekoCli {
             "refresh", "update" -> withLock(prefix) { refresh(pm) }
             "upgrade" -> withLock(prefix) { upgrade(pm) }
             "source" -> source(pm, rest)
+            "files" -> files(pm, rest)
+            "clean" -> withLock(prefix) { clean(pm) }
             else -> throw NekoException("Unknown command '$command'. Try: neko help")
         }
     }
@@ -101,7 +103,8 @@ object NekoCli {
 
     private fun order(pm: PackageManager, args: List<String>): Int {
         val reinstall = "--reinstall" in args
-        val names = args.filter { !it.startsWith("--") }
+        // Flags such as -y / --yes are accepted for familiarity; neko never asks anyway.
+        val names = args.filter { !it.startsWith("-") }
         if (names.isEmpty()) throw NekoException("What would you like to order? Usage: neko order <package>...")
 
         val plan = pm.resolve(pm.index(), names)
@@ -120,7 +123,7 @@ object NekoCli {
 
     private fun remove(pm: PackageManager, args: List<String>): Int {
         val force = "--force" in args
-        val names = args.filter { !it.startsWith("--") }
+        val names = args.filter { !it.startsWith("-") }
         if (names.isEmpty()) throw NekoException("Usage: neko remove <package>...")
         for (name in names) {
             pm.remove(name, force)
@@ -136,6 +139,19 @@ object NekoCli {
             return 0
         }
         for ((name, version) in installed) out.println("  $BOLD$name$OFF $DIM$version$OFF")
+        return 0
+    }
+
+    private fun files(pm: PackageManager, args: List<String>): Int {
+        val name = args.firstOrNull { !it.startsWith("-") } ?: throw NekoException("Usage: neko files <package>")
+        if (name !in pm.installed()) throw NekoException("'$name' is not installed")
+        for (f in pm.filesOf(name)) out.println("${pm.prefix.path}/$f")
+        return 0
+    }
+
+    private fun clean(pm: PackageManager): Int {
+        val freed = pm.clean()
+        out.println(if (freed > 0) "Cleared ${formatSize(freed)} of leftover downloads." else "Nothing to clean: the cup is spotless.")
         return 0
     }
 

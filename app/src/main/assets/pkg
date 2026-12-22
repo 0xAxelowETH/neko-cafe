@@ -11,13 +11,17 @@ Usage: pkg <command> [arguments]
   install <pkg>...       Install packages and their dependencies
   reinstall <pkg>...     Install packages again
   uninstall <pkg>...     Remove packages
-  search <term>          Search the menu
+  search <term>          Search the menu by name or description
   list-all               Show every package on the menu
   list-installed         Show installed packages
   show <pkg>             Show details about a package
+  files <pkg>            List the files an installed package installed
+  clean                  Delete leftover downloads
   source [url]           Show or set where the menu comes from
 
-Short forms: up, i/add, rm/remove, s, la, li, info.
+Short forms: up, i/add, rm/remove, s, la, li, info, autoclean.
+Options like -y are accepted; pkg never stops to ask.
+Example: pkg update && pkg install nodejs
 USAGE
 }
 
@@ -27,14 +31,16 @@ cmd="$1"
 case "$cmd" in
   ""|help|-h|--help) usage ;;
   update|refresh) exec neko refresh ;;
-  upgrade|up) neko refresh && exec neko upgrade ;;
+  upgrade|up|full-upgrade) neko refresh && exec neko upgrade ;;
   install|i|add) exec neko order "$@" ;;
   reinstall) exec neko order --reinstall "$@" ;;
-  uninstall|remove|rm) exec neko remove "$@" ;;
+  uninstall|remove|rm|purge) exec neko remove "$@" ;;
   search|s) exec neko menu "$@" ;;
   list-all|la) exec neko menu ;;
   list-installed|li|list) exec neko list ;;
   show|info) exec neko info "$@" ;;
+  files|list-files) exec neko files "$@" ;;
+  clean|autoclean) exec neko clean ;;
   source) exec neko source "$@" ;;
   *)
     echo "pkg: unknown command '$cmd'. Try 'pkg help'." >&2

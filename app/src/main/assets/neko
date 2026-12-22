@@ -2,7 +2,7 @@
 # neko - the Neko Cafe helper command.
 # This file is reinstalled by the app on every start; edits here will be overwritten.
 
-NEKO_VERSION="1.1"
+NEKO_VERSION="1.2"
 
 c_cat=$(printf '\033[38;5;208m')
 c_cup=$(printf '\033[38;5;223m')
@@ -32,9 +32,13 @@ Ordering:
   ${c_bold}remove${c_off} <pkg>...       Uninstall packages
   ${c_bold}list${c_off}                  Show installed packages
   ${c_bold}info${c_off} <pkg>            Show details about a package
+  ${c_bold}files${c_off} <pkg>           List the files an installed package put on your table
   ${c_bold}refresh${c_off}               Fetch the latest menu from the source
   ${c_bold}upgrade${c_off}               Update installed packages to the menu's versions
   ${c_bold}source${c_off} [url]          Show or set where the menu comes from
+  ${c_bold}clean${c_off}                 Delete leftover downloads
+
+Familiar names work too: ${c_bold}pkg install${c_off}, ${c_bold}pkg update${c_off}, ... (see ${c_bold}pkg help${c_off})
 
 Cafe:
   ${c_bold}about${c_off}                 Show information about this cafe
@@ -73,7 +77,7 @@ case "$1" in
   version|-v|--version)
     echo "neko $NEKO_VERSION"
     ;;
-  menu|search|order|install|remove|uninstall|list|installed|info|show|refresh|update|upgrade|source)
+  menu|search|order|install|remove|uninstall|list|installed|info|show|files|clean|refresh|update|upgrade|source)
     run_kitchen "$@"
     ;;
   *)

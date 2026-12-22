@@ -5,7 +5,7 @@
 #   arch        aarch64 or x86_64
 #   output-dir  receives the package files, relative to $PREFIX (bin/, lib/, ...)
 #
-# Needs a Linux x86_64 computer with: ANDROID_NDK_HOME (r28 or newer), python3, gcc/g++,
+# Needs a Linux x86_64 computer with: ANDROID_NDK_HOME (r29 or newer; V8 needs its libc++), python3, gcc/g++,
 # make, curl, xz. Takes about 1-2 hours on 4 cores. Used by .github/workflows/packages.yml.
 set -euo pipefail
 
@@ -22,7 +22,7 @@ case "$ARCH" in
   *) echo "unsupported arch: $ARCH" >&2; exit 1 ;;
 esac
 
-: "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME to an Android NDK (r28 or newer)}"
+: "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME to an Android NDK (r29 or newer)}"
 TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
 [ -x "$TOOLCHAIN/bin/clang" ] || { echo "no NDK toolchain at $TOOLCHAIN" >&2; exit 1; }
 

@@ -163,6 +163,20 @@ class PackageManager(
             .toSortedMap()
     }
 
+    /** Files of an installed package, relative to the prefix; empty if it is not installed. */
+    fun filesOf(name: String): List<String> = installedFiles(name)
+
+    /** Deletes leftover downloads (from interrupted orders); returns the bytes freed. */
+    fun clean(): Long {
+        val leftovers = cacheDir.listFiles() ?: return 0
+        var freed = 0L
+        for (f in leftovers) {
+            val size = f.length()
+            if (f.isFile && f.delete()) freed += size
+        }
+        return freed
+    }
+
     private fun installedFiles(name: String): List<String> {
         if (!PackageInfo.isValidName(name)) return emptyList()
         val f = File(installedDir, name)

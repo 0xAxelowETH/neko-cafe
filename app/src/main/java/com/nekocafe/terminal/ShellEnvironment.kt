@@ -23,6 +23,9 @@ object ShellEnvironment {
     /** The official package menu, published by .github/workflows/packages.yml. */
     const val DEFAULT_SOURCE = "https://0xaxeloweth.github.io/neko-cafe"
 
+    /** A line of assets/apt that tells our apt script apart from a real one. */
+    private const val APT_MARKER = "# apt - common apt commands for Neko Cafe"
+
     fun prepare(context: Context): ShellConfig {
         val files = context.filesDir
         val home = File(files, "home").apply { mkdirs() }
@@ -37,6 +40,11 @@ object ShellEnvironment {
         // The `neko` and `pkg` commands are refreshed on every start so they stay up to date.
         installAsset(context, "neko", File(bin, "neko"), executable = true)
         installAsset(context, "pkg", File(bin, "pkg"), executable = true)
+        // `apt` forwards to pkg, unless a package has installed a real apt there.
+        val apt = File(bin, "apt")
+        if (!apt.exists() || apt.readText().contains(APT_MARKER)) {
+            installAsset(context, "apt", apt, executable = true)
+        }
 
         // The official menu is the default package source; `neko source <url>` changes it.
         val sources = File(prefix, "etc/neko/sources")
