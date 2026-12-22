@@ -223,6 +223,24 @@ jobs:
           EOF
           ls -la site
 
+      # The app (1.3 on) only accepts the official menu with a valid signature, made with the
+      # private key in the NEKO_MENU_KEY secret. tools/neko-repo/menu-signing.pub.pem is its
+      # public half, the same key that is built into the app (PackageManager.OFFICIAL_KEY).
+      - name: Sign the menu
+        env:
+          NEKO_MENU_KEY: ${{ secrets.NEKO_MENU_KEY }}
+        run: |
+          if [ -z "$NEKO_MENU_KEY" ]; then
+            echo "::error::The NEKO_MENU_KEY secret is missing; the app would refuse an unsigned menu."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$NEKO_MENU_KEY" > "$RUNNER_TEMP/menu-key.pem"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/menu-key.pem" -out site/index.json.sig site/index.json
+          rm -f "$RUNNER_TEMP/menu-key.pem"
+          openssl dgst -sha256 -verify tools/neko-repo/menu-signing.pub.pem \
+            -signature site/index.json.sig site/index.json
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
