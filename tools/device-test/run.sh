@@ -14,7 +14,9 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="${OUT:-device-test-out}"
 mkdir -p "$OUT"
 
-asapp() { adb shell "run-as $PKG $*"; }
+# Runs a command line as the app. Always through sh: Android 10's run-as may not exec other
+# programs (such as toybox's test) directly. The command must not contain single quotes.
+asapp() { adb shell "run-as $PKG sh -c '$1'"; }
 
 adb wait-for-device
 adb logcat -c || true
@@ -26,7 +28,7 @@ adb install -r "$APK" || exit 1
 echo "== Opening the app"
 adb shell am start -W -n "$PKG/.MainActivity" || exit 1
 for _ in $(seq 1 60); do
-  asapp test -x files/usr/bin/pkg && break
+  asapp "test -x files/usr/bin/pkg" && break
   sleep 1
 done
 sleep 3 # let the first session's shell start
@@ -43,9 +45,9 @@ adb push "$MENU_TMP/dist/." "$DEV_TMP/devmenu/" > /dev/null || exit 1
 adb push "$HERE/device-tests.sh" "$DEV_TMP/devtest.sh" > /dev/null || exit 1
 adb shell "chmod -R a+rX $DEV_TMP"
 rm -rf "$MENU_TMP"
-asapp "sh -c 'rm -rf files/devmenu && mkdir -p files/devmenu && cp $DEV_TMP/devmenu/* files/devmenu/ && cp $DEV_TMP/devtest.sh files/devtest.sh'" || exit 1
-asapp test -s files/devtest.sh || { echo "could not copy the test script into the app" >&2; exit 1; }
-asapp test -s files/devmenu/index.json || { echo "could not copy the test menu into the app" >&2; exit 1; }
+asapp "rm -rf files/devmenu && mkdir -p files/devmenu && cp $DEV_TMP/devmenu/* files/devmenu/ && cp $DEV_TMP/devtest.sh files/devtest.sh" || exit 1
+asapp "test -s files/devtest.sh" || { echo "could not copy the test script into the app" >&2; exit 1; }
+asapp "test -s files/devmenu/index.json" || { echo "could not copy the test menu into the app" >&2; exit 1; }
 
 echo "== Running the tests"
 adb shell "run-as $PKG sh files/devtest.sh $REQUIRE_NODE" 2>&1 | tr -d '\r' | tee "$OUT/device-tests.txt"

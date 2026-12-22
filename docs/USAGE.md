@@ -189,6 +189,11 @@ exec helper (`libnekoexec.so`, loaded through `LD_PRELOAD`) runs the matching pr
 `$PREFIX/bin` or `/system/bin`. That is why scripts starting with `#!/usr/bin/env node` run
 without changes.
 
+This works for scripts and for programs started by other programs (npm, node, git hooks, ...).
+When you type a command yourself, use its name (`env`, `node`) rather than a Linux path such
+as `/usr/bin/env`: the shell checks a typed path before running it and will say
+"inaccessible or not found".
+
 If a program you built yourself still cannot be found, start it with its full path or put
 it in `$PREFIX/bin`.
 

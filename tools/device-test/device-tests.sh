@@ -39,24 +39,30 @@ section() { echo; echo "== $1"; }
 
 # ---------------------------------------------------------------- environment
 section "App shell environment"
-shellpid=""
-for p in /proc/[0-9]*; do
-  [ "$p" = "/proc/$$" ] && continue
-  if tr '\0' '\n' < "$p/environ" 2>/dev/null | grep -q '^NEKO_APK='; then
-    shellpid="${p#/proc/}"
-    break
+if [ "${NEKO_DEVTEST_INNER:-}" != 1 ]; then
+  # Take over the environment of the shell the app started...
+  shellpid=""
+  for p in /proc/[0-9]*; do
+    [ "$p" = "/proc/$$" ] && continue
+    if (tr '\0' '\n' < "$p/environ") 2>/dev/null | grep -q '^NEKO_APK='; then
+      shellpid="${p#/proc/}"
+      break
+    fi
+  done
+  if [ -z "$shellpid" ]; then
+    bad "find the app's shell" "no process with NEKO_APK in its environment (did a session start?)"
+    echo; echo "Result: $pass passed, $fail failed, $skip skipped"
+    exit 1
   fi
-done
-if [ -z "$shellpid" ]; then
-  bad "find the app's shell" "no process with NEKO_APK in its environment (did a session start?)"
-  echo; echo "Result: $pass passed, $fail failed, $skip skipped"
-  exit 1
+  (tr '\0' '\n' < "/proc/$shellpid/environ") 2>/dev/null > "$PWD/devtest.env"
+  while IFS= read -r line; do
+    case "$line" in [A-Za-z_]*=*) export "$line" ;; esac
+  done < "$PWD/devtest.env"
+  # ...and start again as a new shell, so LD_PRELOAD (the exec shim) is loaded like in the app.
+  export NEKO_DEVTEST_INNER=1 NEKO_DEVTEST_SHELL="$shellpid"
+  exec /system/bin/sh "$0" "$@"
 fi
-ok "found the app's shell (pid $shellpid, $(tr '\0' ' ' < /proc/$shellpid/cmdline))"
-tr '\0' '\n' < "/proc/$shellpid/environ" > "$PWD/devtest.env"
-while IFS= read -r line; do
-  case "$line" in [A-Za-z_]*=*) export "$line" ;; esac
-done < "$PWD/devtest.env"
+ok "running with the environment of the app's shell (pid $NEKO_DEVTEST_SHELL)"
 cd "$HOME" || exit 1
 
 for v in HOME PREFIX TMPDIR PATH TERM NEKO_APK LD_PRELOAD; do
@@ -72,7 +78,9 @@ echo "        Android $(getprop ro.build.version.release) (API $(getprop ro.buil
 
 # ---------------------------------------------------------------- exec shim
 section "Exec shim (Linux paths and #! lines)"
-expect "/usr/bin/env runs" "shim-ok" sh -c '/usr/bin/env echo shim-ok'
+# Paths are given to a program that runs them (like node or npm do). mksh itself checks a
+# typed path before running it, so typing /usr/bin/env at the prompt is not covered.
+expect "/usr/bin/env runs" "shim-ok" env /usr/bin/env echo shim-ok
 expect "/bin/sh runs" "bin-sh-ok" sh -c '/bin/sh -c "echo bin-sh-ok"'
 printf '#!/usr/bin/env sh\necho env-script-ok "$@"\n' > "$TMPDIR/t-env"
 printf '#!/bin/sh\necho bin-script-ok\n' > "$TMPDIR/t-bin"
@@ -83,10 +91,10 @@ expect "#!/bin/sh script" "bin-script-ok" "$TMPDIR/t-bin"
 mkdir -p "$PREFIX/bin"
 printf '#!/system/bin/sh\necho prefix-wins\n' > "$PREFIX/bin/neko-devtest-tool"
 chmod 700 "$PREFIX/bin/neko-devtest-tool"
-expect "\$PREFIX/bin wins for /usr/bin/<name>" "prefix-wins" sh -c '/usr/bin/neko-devtest-tool'
+expect "\$PREFIX/bin wins for /usr/bin/<name>" "prefix-wins" env /usr/bin/neko-devtest-tool
 rm -f "$PREFIX/bin/neko-devtest-tool"
 # Without the shim the same command must fail: proves the shim is what makes it work.
-if env -u LD_PRELOAD sh -c '/usr/bin/env true' >/dev/null 2>&1; then
+if env -u LD_PRELOAD env /usr/bin/env true >/dev/null 2>&1; then
   skipped "control without shim (this device has a real /usr/bin/env)"
 else
   ok "control: without the shim /usr/bin/env fails"
