@@ -17,7 +17,8 @@ build() {
   export CURSES_CFLAGS="-I$DEV/include/ncursesw" CURSES_LIBS="-lncursesw"
   export PANEL_CFLAGS="-I$DEV/include/ncursesw" PANEL_LIBS="-lpanelw"
   export LIBFFI_CFLAGS="-I$DEV/include" LIBFFI_LIBS="-lffi"
-  export LIBSQLITE3_CFLAGS="-I$DEV/include" LIBSQLITE3_LIBS="-lsqlite3"
+  # The static libsqlite3 also needs libm and libdl when linking.
+  export LIBSQLITE3_CFLAGS="-I$DEV/include" LIBSQLITE3_LIBS="-lsqlite3 -lm -ldl"
   export BZIP2_CFLAGS="-I$DEV/include" BZIP2_LIBS="-lbz2"
   export LIBLZMA_CFLAGS="-I$DEV/include" LIBLZMA_LIBS="-llzma"
   configure_android --with-build-python="$build_python" --enable-shared --without-ensurepip \
