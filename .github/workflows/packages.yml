@@ -65,6 +65,10 @@ jobs:
 
   menu:
     needs: nodejs
+    # Publish even if one architecture failed: the others are still useful, and the menu
+    # marks a package without a build for a phone's CPU as "not for <arch>".
+    # The menu is only replaced if at least one Node.js build exists (see "Check the menu").
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -76,6 +80,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
+        continue-on-error: true # a failed architecture has no artifact
         with:
           pattern: nodejs-*
           path: artifacts
@@ -93,6 +98,7 @@ jobs:
           EOF
           sed -i 's/^ *//' "$pkgs/nodejs/package.conf"
           for t in artifacts/nodejs-*.tar; do
+            [ -f "$t" ] || continue
             arch="$(basename "$t" .tar)"; arch="${arch#nodejs-}"
             mkdir -p "$pkgs/nodejs/$arch"
             tar -xf "$t" -C "$pkgs/nodejs/$arch"
@@ -110,8 +116,11 @@ jobs:
           names = {p["name"]: p for p in menu["packages"]}
           for need in ("hello-neko", "nodejs", "nodejs-lts"):
               assert need in names, f"{need} missing from the menu"
+          built = sorted(names["nodejs"]["files"])
+          assert built, "no Node.js build succeeded; keeping the menu that is online"
           for arch in ("aarch64", "x86_64"):
-              assert arch in names["nodejs"]["files"], f"nodejs has no {arch} build"
+              if arch not in built:
+                  print(f"::warning::nodejs has no {arch} build this time; the menu shows it as 'not for {arch}'")
           for p in menu["packages"]:
               for arch, f in p["files"].items():
                   assert os.path.getsize(os.path.join("site", f["url"])) == f["size"], f["url"]

@@ -32,7 +32,8 @@ concurrency:
 jobs:
   emulator:
     name: Android ${{ matrix.api }}
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # After a menu update: also when one Node.js architecture failed (the menu is still published).
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:

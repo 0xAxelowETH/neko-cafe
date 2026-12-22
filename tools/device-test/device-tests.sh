@@ -137,9 +137,11 @@ check "back to the official source" neko source "$DEFAULT_SOURCE"
 # ---------------------------------------------------------------- Node.js
 section "Node.js from the official menu"
 node_ready=0
+arch_missing=0
 if out=$(pkg update 2>&1) && pkg search nodejs 2>/dev/null | grep -q '^  .*nodejs .*[0-9]'; then
   if pkg search nodejs | grep -q "not for"; then
     msg="nodejs has no build for $(uname -m) on the menu"
+    arch_missing=1
   else
     node_ready=1
   fi
@@ -165,7 +167,7 @@ if [ $node_ready -eq 1 ]; then
   expect "require a local package" "2000" sh -c 'cd "$TMPDIR/proj" && node -e "console.log(require(\"ms\")(\"2s\"))"'
   expect "pkg uninstall nodejs" "Removed" pkg uninstall nodejs
   check "node is gone" test ! -e "$PREFIX/bin/node"
-elif [ "$REQUIRE_NODE" = "1" ]; then
+elif [ "$REQUIRE_NODE" = "1" ] && [ $arch_missing -eq 0 ]; then
   bad "Node.js is on the menu" "$msg"
 else
   skipped "Node.js tests ($msg)"
