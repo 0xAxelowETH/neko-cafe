@@ -58,6 +58,8 @@ class PackageManager(
     private val fetcher: Fetcher = UrlFetcher,
     private val extractor: TarExtractor = TarExtractor(prefix),
     private val out: Output = Output.SILENT,
+    /** Sources whose menu must be signed: source URL -> public key (see [MenuSignature]). */
+    private val signingKeys: Map<String, String> = mapOf(OFFICIAL_SOURCE to OFFICIAL_KEY),
 ) {
     interface Output {
         fun step(message: String)
@@ -116,13 +118,31 @@ class PackageManager(
     // Menu
     // ------------------------------------------------------------------
 
-    /** Downloads the latest menu from the source. */
+    /** true if the menu of the current source must carry a valid signature. */
+    fun isSignedSource(): Boolean = source()?.let { signingKeys[it.trimEnd('/')] } != null
+
+    /** Downloads the latest menu from the source (and checks its signature, if it needs one). */
     fun refresh(): PackageIndex {
         val url = indexUrl()
         stateDir.mkdirs()
         val tmp = File(stateDir, "index.json.part")
+        val sigTmp = File(stateDir, "index.json.sig.part")
         try {
             fetcher.download(url, tmp) { _, _ -> }
+            val key = source()?.let { signingKeys[it.trimEnd('/')] }
+            if (key != null) {
+                try {
+                    fetcher.download("$url.sig", sigTmp) { _, _ -> }
+                } catch (e: IOException) {
+                    throw NekoException("Could not fetch the menu's signature from $url.sig\n(${e.message})")
+                }
+                if (!MenuSignature.verify(key, tmp.readBytes(), sigTmp.readBytes())) {
+                    throw NekoException(
+                        "The menu's signature is not valid, so it was not used.\n" +
+                            "It may have been tampered with on the way. Please try again later."
+                    )
+                }
+            }
             val index = try {
                 PackageIndex.parse(tmp.readText())
             } catch (e: Exception) {
@@ -137,6 +157,7 @@ class PackageManager(
             throw NekoException("Could not fetch the menu from $url\n(${e.message})")
         } finally {
             tmp.delete()
+            sigTmp.delete()
         }
     }
 
@@ -317,6 +338,17 @@ class PackageManager(
     }
 
     companion object {
+        /** The official menu, published by .github/workflows/packages.yml. */
+        const val OFFICIAL_SOURCE = "https://0xaxeloweth.github.io/neko-cafe"
+
+        /**
+         * Public key of the official menu (tools/neko-repo/menu-signing.pub.pem); the private
+         * key signs it in the menu build. A unit test checks that the two match.
+         */
+        const val OFFICIAL_KEY =
+            "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEm7PyyMvmLl4yptOAJSSQVZuYFoB/" +
+                "DAKiX37cXtxP7Eu5tqFlbkqEl09VqLeBwDTjxsOC7+2bHX2g4AoGZvt47g=="
+
         fun sha256(file: File): String {
             val md = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->

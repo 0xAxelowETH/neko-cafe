@@ -1,6 +1,7 @@
 package com.nekocafe.terminal
 
 import android.content.Context
+import com.nekocafe.terminal.pkg.PackageManager
 import java.io.File
 
 class ShellConfig(
@@ -20,8 +21,8 @@ class ShellConfig(
  */
 object ShellEnvironment {
 
-    /** The official package menu, published by .github/workflows/packages.yml. */
-    const val DEFAULT_SOURCE = "https://0xaxeloweth.github.io/neko-cafe"
+    /** The official package menu (signed; see PackageManager). */
+    const val DEFAULT_SOURCE = PackageManager.OFFICIAL_SOURCE
 
     /** A line of assets/apt that tells our apt script apart from a real one. */
     private const val APT_MARKER = "# apt - common apt commands for Neko Cafe"
@@ -74,6 +75,8 @@ object ShellEnvironment {
         // Lets "#!/usr/bin/env node", "#!/bin/sh" and /usr/bin/... paths work (see neko_exec.c).
         val shim = File(context.applicationInfo.nativeLibraryDir, "libnekoexec.so")
         if (shim.isFile) env["LD_PRELOAD"] = shim.absolutePath
+        // API keys stored with `neko agent key` (encrypted with the Android Keystore).
+        for ((name, value) in AgentKeys.all(context)) env[name] = value
         // Libraries of packages are found through the RUNPATH they are built with
         // ($PREFIX/lib). LD_LIBRARY_PATH is not set on purpose: it would also apply to
         // Android's own programs and could make them load an incompatible library.
@@ -131,7 +134,8 @@ object ShellEnvironment {
             |  - Long-press to select text, then Copy, Paste or More… for the menu
             |  - Tap + for a new session, long-press a tab to close it
             |  - Type ${bold}neko$off to meet the barista
-            |  - Install software with ${bold}pkg update$off, then ${bold}pkg install nodejs$off
+            |  - Install software with ${bold}pkg update$off, then ${bold}pkg install python$off
+            |  - Add an AI agent with ${bold}neko agent add gemini$off
             |
             |""".trimMargin()
         return art.replace("\n", "\r\n")

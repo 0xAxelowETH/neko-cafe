@@ -1,7 +1,10 @@
 package com.nekocafe.terminal.pkg
 
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.io.FileDescriptor
+import java.io.IOException
 import java.io.PrintStream
 import java.io.RandomAccessFile
 import java.util.Locale
@@ -81,11 +84,26 @@ object NekoCli {
         val prefix = File(prefixPath)
         val pm = PackageManager(
             prefix = prefix,
-            arch = PackageManager.detectArch(System.getProperty("os.arch")),
+            // NEKO_ARCH installs packages built for another architecture (used by the tests).
+            arch = System.getenv("NEKO_ARCH")?.takeIf { it.isNotBlank() }
+                ?: PackageManager.detectArch(System.getProperty("os.arch")),
             out = ConsoleOutput(),
         )
         val command = args.firstOrNull() ?: "help"
         val rest = args.drop(1)
+
+        // Requests for the running app: they need no package state.
+        when (command) {
+            "open" -> return open(rest)
+            "share" -> return share(rest)
+            "copy" -> return copy(rest)
+            "paste" -> return paste()
+            "setup-storage", "storage" -> return answer(bridge("storage"))
+            "wake-lock" -> return answer(bridge("wake-lock"))
+            "wake-unlock" -> return answer(bridge("wake-unlock"))
+            "battery" -> return answer(bridge("battery"))
+            "agent-key" -> return agentKey(rest)
+        }
 
         return when (command) {
             "menu", "search" -> menu(pm, rest.firstOrNull())
@@ -239,6 +257,97 @@ object NekoCli {
         )
         System.err.flush()
     }
+
+    // ------------------------------------------------------------------
+    // Requests for the app (see BridgeServer)
+    // ------------------------------------------------------------------
+
+    private fun open(args: List<String>): Int {
+        val target = args.firstOrNull { !it.startsWith("-") }
+            ?: throw NekoException("Usage: neko open [--chooser] <file or URL>")
+        val value = if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(target)) target else absolute(target)
+        return answer(bridge(*(listOf("open", value) + args.filter { it == "--chooser" }).toTypedArray()))
+    }
+
+    private fun share(args: List<String>): Int {
+        if ("--text" in args) {
+            val words = args.filter { it != "--text" }
+            val text = if (words.isEmpty()) readStdin() else words.joinToString(" ")
+            if (text.isEmpty()) throw NekoException("Nothing to share")
+            return answer(bridge("share", "--text", text))
+        }
+        val file = args.firstOrNull { !it.startsWith("-") }
+            ?: throw NekoException("Usage: neko share <file>   or   neko share --text <text>")
+        return answer(bridge("share", absolute(file)))
+    }
+
+    private fun copy(args: List<String>): Int {
+        val text = if (args.isEmpty()) readStdin() else args.joinToString(" ")
+        return answer(bridge("copy", text))
+    }
+
+    private fun paste(): Int {
+        val (code, text) = bridge("paste")
+        if (code != BridgeProtocol.OK) throw NekoException(text)
+        out.print(text)
+        if (isTerminal(FileDescriptor.out) && text.isNotEmpty() && !text.endsWith("\n")) out.println()
+        return 0
+    }
+
+    /** neko agent-key list | set <NAME> (the key is read from stdin) | delete <NAME> */
+    private fun agentKey(args: List<String>): Int {
+        when (args.firstOrNull()) {
+            "list" -> {
+                val (code, names) = bridge("agent-key", "list")
+                if (code != BridgeProtocol.OK) throw NekoException(names)
+                if (names.isNotEmpty()) out.println(names)
+                return 0
+            }
+            "set" -> {
+                val name = args.getOrNull(1) ?: throw NekoException("Usage: neko agent-key set <NAME>  (key on stdin)")
+                // From stdin, never from the command line: arguments are visible to other processes.
+                val value = readStdin().trim()
+                return answer(bridge("agent-key", "set", name, value))
+            }
+            "delete" -> {
+                val name = args.getOrNull(1) ?: throw NekoException("Usage: neko agent-key delete <NAME>")
+                return answer(bridge("agent-key", "delete", name))
+            }
+        }
+        throw NekoException("Usage: neko agent-key list | set <NAME> | delete <NAME>")
+    }
+
+    private fun bridge(vararg request: String): Pair<Int, String> {
+        val socket = android.net.LocalSocket()
+        try {
+            socket.connect(android.net.LocalSocketAddress(BridgeProtocol.SOCKET_NAME))
+        } catch (e: IOException) {
+            socket.close()
+            throw NekoException("Cannot reach the Neko Cafe app. Is it open? (${e.message})")
+        }
+        socket.use { s ->
+            s.soTimeout = 60_000
+            BridgeProtocol.writeRequest(DataOutputStream(s.outputStream), request.toList())
+            return BridgeProtocol.readResponse(DataInputStream(s.inputStream))
+        }
+    }
+
+    private fun answer(response: Pair<Int, String>): Int {
+        val (code, message) = response
+        if (code == BridgeProtocol.FAILED) throw NekoException(message)
+        if (message.isNotEmpty()) out.println(message)
+        return 0
+    }
+
+    /** A path made absolute against the shell's working directory (passed as PWD by neko). */
+    private fun absolute(path: String): String {
+        val f = File(path)
+        if (f.isAbsolute) return f.path
+        val pwd = System.getenv("PWD")?.takeIf { it.startsWith("/") } ?: System.getProperty("user.dir") ?: "/"
+        return File(pwd, path).path
+    }
+
+    private fun readStdin(): String = System.`in`.readBytes().toString(Charsets.UTF_8)
 
     // ------------------------------------------------------------------
     // Helpers

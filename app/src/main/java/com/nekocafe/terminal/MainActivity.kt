@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.util.TypedValue
@@ -18,6 +20,11 @@ import com.nekocafe.terminal.view.ExtraKeysView
 import com.nekocafe.terminal.view.TerminalView
 
 class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener {
+
+    companion object {
+        const val ACTION_SETUP_STORAGE = "com.nekocafe.terminal.SETUP_STORAGE"
+        private const val REQUEST_STORAGE = 1
+    }
 
     private lateinit var terminalView: TerminalView
     private lateinit var extraKeys: ExtraKeysView
@@ -51,6 +58,38 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
             switchTo(SessionManager.sessions.last())
         }
         terminalView.requestFocus()
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** Requests the shell made through the bridge that need the screen (see BridgeServer). */
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action != ACTION_SETUP_STORAGE) return
+        setIntent(Intent(this, MainActivity::class.java)) // handle it once, not again on rotation
+        if (StorageAccess.isAllowed(this)) {
+            StorageAccess.createLinks(this)
+            Toast.makeText(this, "Shared storage is linked in ~/storage", Toast.LENGTH_SHORT).show()
+        } else {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE, android.Manifest.permission.READ_EXTERNAL_STORAGE),
+                REQUEST_STORAGE,
+            )
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_STORAGE) return
+        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            StorageAccess.createLinks(this)
+            Toast.makeText(this, "Shared storage is linked in ~/storage", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Storage access was not allowed", Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onPause() {

@@ -2,7 +2,7 @@
 # neko - the Neko Cafe helper command.
 # This file is reinstalled by the app on every start; edits here will be overwritten.
 
-NEKO_VERSION="1.3"
+NEKO_VERSION="1.4"
 
 c_cat=$(printf '\033[38;5;208m')
 c_cup=$(printf '\033[38;5;223m')
@@ -38,6 +38,21 @@ Ordering:
   ${c_bold}source${c_off} [url]          Show or set where the menu comes from
   ${c_bold}clean${c_off}                 Delete leftover downloads
 
+Phone:
+  ${c_bold}open${c_off} <file|url>       Open a file or link in another app (--chooser to pick one)
+  ${c_bold}share${c_off} <file>          Share a file (or: share --text <text>)
+  ${c_bold}copy${c_off} [text]           Copy text (or what is piped in) to the clipboard
+  ${c_bold}paste${c_off}                 Print the clipboard
+  ${c_bold}setup-storage${c_off}         Link shared folders (Download, DCIM, ...) into ~/storage
+  ${c_bold}wake-lock${c_off}             Keep running with the screen off (${c_bold}wake-unlock${c_off} to stop)
+  ${c_bold}battery${c_off}               Ask Android not to stop sessions in the background
+
+AI agents:
+  ${c_bold}agent${c_off}                 List agents you can add (Gemini CLI, Claude Code, Codex)
+  ${c_bold}agent add${c_off} <name>      Install an agent (and Node.js if needed)
+  ${c_bold}agent key${c_off} <name>      Save its API key, encrypted on this phone
+  ${c_bold}agent remove${c_off} <name>   Uninstall an agent
+
 Familiar names work too: ${c_bold}pkg install${c_off}, ${c_bold}pkg update${c_off}, ... (see ${c_bold}pkg help${c_off})
 
 Cafe:
@@ -58,11 +73,84 @@ run_kitchen() {
   # before NEKO_LIBDIR existed still have it in LD_PRELOAD's folder.
   if [ -z "$NEKO_LIBDIR" ] && [ -n "$LD_PRELOAD" ]; then NEKO_LIBDIR="${LD_PRELOAD%/*}"; fi
   export NEKO_LIBDIR
+  # Relative paths (neko open notes.txt) are resolved against the shell's folder.
+  PWD=$(pwd)
+  export PWD
   # The exec shim is for programs started from the shell, not for the app's own runtime.
   unset LD_PRELOAD
   exec /system/bin/app_process -Djava.class.path="$NEKO_APK" /system/bin \
     com.nekocafe.terminal.pkg.NekoCli "$@"
 }
+
+# ---------------------------------------------------------------- AI agents
+# name|npm package|command|API key variable|description
+AGENTS='gemini|@google/gemini-cli|gemini|GEMINI_API_KEY|Google Gemini CLI (free tier with an AI Studio key)
+claude|@anthropic-ai/claude-code|claude|ANTHROPIC_API_KEY|Claude Code by Anthropic
+codex|@openai/codex|codex|OPENAI_API_KEY|OpenAI Codex CLI'
+
+agent_field() { # agent_field <name> <field number>
+  printf '%s\n' "$AGENTS" | while IFS='|' read -r n p c k d; do
+    [ "$n" = "$1" ] || continue
+    case "$2" in 2) echo "$p" ;; 3) echo "$c" ;; 4) echo "$k" ;; 5) echo "$d" ;; esac
+  done
+}
+
+agent_list() {
+  echo "${c_bold}AI agents${c_off} ${c_dim}(they use your own API key; add one with: neko agent add <name>)${c_off}"
+  keys=$(run_kitchen_sub agent-key list 2>/dev/null)
+  printf '%s\n' "$AGENTS" | while IFS='|' read -r n p c k d; do
+    state=""
+    command -v "$c" > /dev/null 2>&1 && state="${c_cup}[installed]${c_off}"
+    printf '%s\n' "$keys" | grep -qx "$k" && state="$state ${c_dim}[key saved]${c_off}"
+    printf '  %s%-8s%s %s %s\n' "$c_bold" "$n" "$c_off" "$d" "$state"
+  done
+  echo "Any other agent from npm: ${c_bold}neko agent add <npm-package>${c_off}"
+}
+
+agent_add() {
+  [ -n "$1" ] || { echo "Usage: neko agent add <gemini|claude|codex|npm-package>" >&2; exit 1; }
+  pkg_name=$(agent_field "$1" 2)
+  if [ -z "$pkg_name" ]; then
+    case "$1" in
+      *[!a-zA-Z0-9@/._-]*|-*) echo "neko: '$1' is not an agent name or npm package" >&2; exit 1 ;;
+    esac
+    pkg_name="$1"
+  fi
+  if ! command -v npm > /dev/null 2>&1; then
+    echo "${c_cup}Agents run on Node.js; ordering it first.${c_off}"
+    "$0" order nodejs || exit 1
+  fi
+  echo "${c_cup}Installing $pkg_name ...${c_off}"
+  npm install -g "$pkg_name" || { echo "neko: npm could not install $pkg_name" >&2; exit 1; }
+  key=$(agent_field "$1" 4)
+  cmd=$(agent_field "$1" 3)
+  echo "${c_cat}=^.^=${c_off} Ready."
+  [ -n "$key" ] && echo "Next: save your API key with ${c_bold}neko agent key $1${c_off}, then open a new session and run ${c_bold}$cmd${c_off}"
+}
+
+agent_key() {
+  [ -n "$1" ] || { echo "Usage: neko agent key <gemini|claude|codex|VARIABLE_NAME> [--delete]" >&2; exit 1; }
+  var=$(agent_field "$1" 4)
+  [ -n "$var" ] || var="$1"
+  if [ "$2" = "--delete" ]; then run_kitchen agent-key delete "$var"; fi
+  printf 'Paste your %s (it is not shown): ' "$var"
+  stty -echo 2> /dev/null
+  IFS= read -r value
+  stty echo 2> /dev/null
+  echo
+  [ -n "$value" ] || { echo "neko: nothing was entered" >&2; exit 1; }
+  printf '%s' "$value" | run_kitchen agent-key set "$var"
+}
+
+agent_remove() {
+  pkg_name=$(agent_field "$1" 2)
+  [ -n "$pkg_name" ] || pkg_name="$1"
+  [ -n "$pkg_name" ] || { echo "Usage: neko agent remove <name>" >&2; exit 1; }
+  npm uninstall -g "$pkg_name"
+}
+
+# run_kitchen in a subshell, for when its output is needed (run_kitchen ends the script).
+run_kitchen_sub() { ( run_kitchen "$@" ); }
 
 case "$1" in
   ""|help|-h|--help)
@@ -83,6 +171,21 @@ case "$1" in
     ;;
   menu|search|order|install|remove|uninstall|list|installed|info|show|files|clean|refresh|update|upgrade|source)
     run_kitchen "$@"
+    ;;
+  open|share|copy|paste|setup-storage|storage|wake-lock|wake-unlock|battery|agent-key)
+    run_kitchen "$@"
+    ;;
+  agent|agents)
+    shift
+    sub="$1"
+    [ $# -gt 0 ] && shift
+    case "$sub" in
+      ""|list) agent_list ;;
+      add|install) agent_add "$@" ;;
+      key|keys) if [ -z "$1" ]; then run_kitchen agent-key list; else agent_key "$@"; fi ;;
+      remove|uninstall) agent_remove "$@" ;;
+      *) echo "neko: unknown agent command '$sub'. Try: neko agent" >&2; exit 1 ;;
+    esac
     ;;
   *)
     echo "neko: unknown command '$1'. Try 'neko help'." >&2

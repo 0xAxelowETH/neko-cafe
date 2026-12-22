@@ -134,6 +134,40 @@ else
 fi
 check "back to the official source" neko source "$DEFAULT_SOURCE"
 
+# ---------------------------------------------------------------- phone features (bridge)
+section "Phone features (neko open, copy, storage, ...)"
+expect "the app answers" "Copied" sh -c 'neko copy "neko-clip-$$" && echo Copied'
+clip=$(neko paste 2>&1)
+case "$clip" in
+  neko-clip-*) ok "clipboard round trip" ;;
+  *) bad "clipboard round trip" "got: $clip" ;;
+esac
+expect "neko copy reads a pipe" "piped-text" sh -c 'printf piped-text | neko copy && neko paste'
+expect "neko open checks the file" "no such file" sh -c 'neko open /nonexistent/file.txt 2>&1; true'
+printf 'hello from neko\n' > "$HOME/neko-open-test.txt"
+if out=$(cd "$HOME" && neko open neko-open-test.txt 2>&1); then
+  ok "neko open a file"
+else
+  case "$out" in
+    *"no app on this phone"*) skipped "neko open a file (no viewer app on this emulator)" ;;
+    *) bad "neko open a file" "$out" ;;
+  esac
+fi
+rm -f "$HOME/neko-open-test.txt"
+expect "neko wake-lock" "awake" neko wake-lock
+expect "neko wake-unlock" "released" neko wake-unlock
+if out=$(neko setup-storage 2>&1); then
+  check "~/storage/downloads is linked" test -d "$HOME/storage/downloads"
+  expect "write to shared storage" "storage-ok" sh -c 'echo storage-ok > "$HOME/storage/downloads/neko-devtest.txt" && cat "$HOME/storage/downloads/neko-devtest.txt"'
+  rm -f "$HOME/storage/downloads/neko-devtest.txt"
+else
+  bad "neko setup-storage (permission granted by the test runner)" "$out"
+fi
+expect "agent key: save" "Saved NEKO_DEVTEST_KEY" sh -c 'printf "sk-test-123" | neko agent-key set NEKO_DEVTEST_KEY'
+expect "agent key: list" "NEKO_DEVTEST_KEY" neko agent-key list
+expect "agent key: delete" "Deleted" neko agent-key delete NEKO_DEVTEST_KEY
+expect "agent key: rejects bad names" "not a valid" sh -c 'printf x | neko agent-key set "bad name" 2>&1; true'
+
 # ---------------------------------------------------------------- Node.js
 section "Node.js from the official menu"
 node_ready=0
@@ -177,6 +211,22 @@ elif [ "$REQUIRE_NODE" = "1" ] && [ $arch_missing -eq 0 ]; then
   bad "Node.js is on the menu" "$msg"
 else
   skipped "Node.js tests ($msg)"
+fi
+
+# ---------------------------------------------------------------- AI agents
+section "AI agents (neko agent)"
+if [ $node_ready -eq 1 ]; then
+  expect "neko agent lists the agents" "gemini" neko agent
+  expect "neko agent add gemini (orders Node.js first)" "Ready" neko agent add gemini
+  expect "gemini runs" "." gemini --version
+  expect "neko agent add claude" "Ready" neko agent add claude
+  expect "claude runs" "Claude Code" claude --version
+  expect "neko agent add codex" "Ready" neko agent add codex
+  expect "codex runs" "codex" codex --version
+  for a in gemini claude codex; do neko agent remove "$a" > /dev/null 2>&1; done
+  pkg uninstall nodejs > /dev/null 2>&1
+else
+  skipped "AI agents (Node.js is not on the menu for $(uname -m))"
 fi
 
 # ---------------------------------------------------------------- base packages
@@ -263,6 +313,33 @@ if base_test python; then
   expect "pip install (pure Python package)" "Successfully installed" pip install --no-cache-dir six
   expect "installed module imports" "six-ok" python3 -c 'import six; print("six-ok")'
 fi
+# ---------------------------------------------------------------- ARM packages
+# Phones are ARM; these emulators are x86_64. Android 11+ emulator images can run ARM
+# programs through Google's translation layer, so the aarch64 packages get a smoke test.
+section "aarch64 packages (through ARM translation)"
+ARMP="$TMPDIR/armprefix"
+rm -rf "$ARMP"; mkdir -p "$ARMP/etc/neko"
+cp "$PREFIX/etc/neko/sources" "$ARMP/etc/neko/sources"
+if out=$(NEKO_ARCH=aarch64 PREFIX="$ARMP" neko order ripgrep 2>&1) && "$ARMP/bin/rg" --version > /dev/null 2>&1; then
+  ok "aarch64 ripgrep installs and runs"
+  if NEKO_ARCH=aarch64 PREFIX="$ARMP" neko order bash git curl python nodejs > "$TMPDIR/arm.log" 2>&1; then
+    ok "aarch64 bash, git, curl, python and nodejs install"
+    expect "aarch64 bash" "arm-bash-ok" "$ARMP/bin/bash" -c 'echo arm-bash-ok'
+    expect "aarch64 git" "git version" "$ARMP/bin/git" --version
+    expect "aarch64 curl HTTPS" "200" "$ARMP/bin/curl" -sS -o /dev/null -w '%{http_code}' --cacert "$ARMP/etc/tls/cert.pem" https://github.com
+    expect "aarch64 python" "arm-py-ok aarch64" env LD_LIBRARY_PATH="$ARMP/lib" PYTHONHOME="$ARMP" "$ARMP/bin/python3" -c 'import platform, sqlite3, ssl; print("arm-py-ok", platform.machine())'
+    expect "aarch64 node" "arm-node-ok arm64" "$ARMP/bin/node" -e 'console.log("arm-node-ok", process.arch)'
+  else
+    bad "aarch64 bash, git, curl, python and nodejs install" "$(tail -n 15 "$TMPDIR/arm.log")"
+  fi
+else
+  case "$out" in
+    *"Exec format error"*|"") skipped "aarch64 packages (this emulator cannot run ARM programs)" ;;
+    *) if [ -x "$ARMP/bin/rg" ]; then skipped "aarch64 packages (this emulator cannot run ARM programs)"; else bad "aarch64 ripgrep installs" "$out"; fi ;;
+  esac
+fi
+rm -rf "$ARMP" "$TMPDIR/arm.log"
+
 rm -f "$TMPDIR/rg.txt" "$TMPDIR/k" "$TMPDIR/k.pub" "$TMPDIR/t-py"
 for name in python openssh ripgrep sqlite xz bzip2 git curl openssl less nano bash ncurses ca-certificates; do
   pkg list-installed 2>/dev/null | grep -q "^  $name " && neko remove --force "$name" > /dev/null 2>&1

@@ -10,7 +10,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.security.KeyPair
+import java.security.KeyPairGenerator
 import java.security.MessageDigest
+import java.security.Signature
+import java.util.Base64
 import java.util.zip.GZIPOutputStream
 
 class PackageManagerTest {
@@ -424,5 +428,94 @@ class PackageManagerTest {
         assertEquals("arm", PackageManager.detectArch("armv8l"))
         assertEquals("x86_64", PackageManager.detectArch("x86_64"))
         assertEquals("i686", PackageManager.detectArch("i686"))
+    }
+
+    // ---- signed menus ----
+
+    private fun newKey(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+
+    private fun KeyPair.publicB64(): String = Base64.getEncoder().encodeToString(public.encoded)
+
+    private fun sign(key: KeyPair, data: ByteArray): ByteArray =
+        Signature.getInstance("SHA256withECDSA").run { initSign(key.private); update(data); sign() }
+
+    private fun signedManager(key: KeyPair): PackageManager {
+        val signed = PackageManager(
+            prefix = prefix,
+            arch = "aarch64",
+            extractor = TarExtractor(prefix) { _, _ -> error("no symlinks in tests") },
+            signingKeys = mapOf(pm.source()!! to key.publicB64()),
+        )
+        assertTrue(signed.isSignedSource())
+        return signed
+    }
+
+    @Test
+    fun acceptsAMenuWithAValidSignature() {
+        val key = newKey()
+        publish("hello", "1.0", archive = tarGz("bin/hello" to "hi"))
+        val index = File(repo, "index.json")
+        File(repo, "index.json.sig").writeBytes(sign(key, index.readBytes()))
+        assertEquals(setOf("hello"), signedManager(key).refresh().packages.keys)
+    }
+
+    @Test
+    fun refusesATamperedOrUnsignedMenu() {
+        val key = newKey()
+        publish("hello", "1.0", archive = tarGz("bin/hello" to "hi"))
+        val index = File(repo, "index.json")
+        val signed = signedManager(key)
+
+        // No signature at all.
+        try {
+            signed.refresh(); fail("an unsigned menu must be refused")
+        } catch (e: NekoException) {
+            assertTrue(e.message!!, e.message!!.contains("signature"))
+        }
+
+        // Signed, then changed.
+        File(repo, "index.json.sig").writeBytes(sign(key, index.readBytes()))
+        index.writeText(index.readText().replace("hello package", "evil package"))
+        try {
+            signed.refresh(); fail("a changed menu must be refused")
+        } catch (e: NekoException) {
+            assertTrue(e.message!!, e.message!!.contains("not valid"))
+        }
+
+        // Signed with another key.
+        File(repo, "index.json.sig").writeBytes(sign(newKey(), index.readBytes()))
+        try {
+            signed.refresh(); fail("a menu signed with another key must be refused")
+        } catch (_: NekoException) {
+        }
+        assertFalse(File(prefix, "var/lib/neko/index.json").exists())
+    }
+
+    @Test
+    fun otherSourcesNeedNoSignature() {
+        publish("hello", "1.0", archive = tarGz("bin/hello" to "hi"))
+        assertFalse(pm.isSignedSource())
+        assertEquals(setOf("hello"), pm.refresh().packages.keys)
+    }
+
+    @Test
+    fun officialKeyMatchesTheRepository() {
+        // The public key built into the app must be the one the menu build signs for.
+        var dir: File? = File("").absoluteFile
+        while (dir != null && !File(dir, "tools/neko-repo/menu-signing.pub.pem").exists()) dir = dir.parentFile
+        val pem = File(dir ?: error("repository root not found"), "tools/neko-repo/menu-signing.pub.pem").readText()
+        val body = pem.lines().filter { !it.startsWith("-----") }.joinToString("")
+        assertEquals(body, PackageManager.OFFICIAL_KEY)
+        assertEquals(PackageManager.OFFICIAL_SOURCE, com.nekocafe.terminal.ShellEnvironment.DEFAULT_SOURCE)
+    }
+
+    @Test
+    fun decodesBase64LikeTheJdk() {
+        for (n in 0..40) {
+            val data = ByteArray(n) { (it * 37 + n).toByte() }
+            val text = Base64.getEncoder().encodeToString(data)
+            assertTrue(data.contentEquals(MenuSignature.decodeBase64(text)))
+            assertTrue(data.contentEquals(MenuSignature.decodeBase64(Base64.getMimeEncoder(8, "\n".toByteArray()).encodeToString(data))))
+        }
     }
 }
