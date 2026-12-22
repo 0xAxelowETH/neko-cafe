@@ -38,14 +38,14 @@ jobs:
       matrix:
         arch: [aarch64, x86_64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false # the token is not left in .git/config for later steps
 
       # A finished build is reused until the Node.js version, NDK or recipe changes.
       - name: Reuse an earlier build
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: out/nodejs-${{ matrix.arch }}.tar
           key: nodejs-${{ env.NODE_VERSION }}-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ hashFiles('tools/neko-repo/recipes/nodejs/**') }}
@@ -76,7 +76,7 @@ jobs:
           # A tar keeps symlinks (bin/npm) and permissions, which artifacts would lose.
           tar -cf "out/nodejs-${{ matrix.arch }}.tar" -C "out/nodejs-${{ matrix.arch }}" .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nodejs-${{ matrix.arch }}
           path: out/nodejs-${{ matrix.arch }}.tar
@@ -91,21 +91,21 @@ jobs:
       matrix:
         arch: [aarch64, x86_64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false # the token is not left in .git/config for later steps
 
       # Packages finished by earlier runs are reused (build.sh skips any whose recipe is
       # unchanged), so a failing recipe can be fixed without rebuilding the others.
       - name: Restore earlier builds
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: out/base-${{ matrix.arch }}
           key: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
           restore-keys: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-
 
       # Cross-compiling Python needs the same Python version on the build machine.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
 
@@ -126,7 +126,7 @@ jobs:
 
       - name: Keep finished builds for the next run
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: out/base-${{ matrix.arch }}
           key: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
@@ -134,7 +134,7 @@ jobs:
       - name: Pack the packages
         run: tar -cf "out/base-${{ matrix.arch }}.tar" --exclude=./.dev -C "out/base-${{ matrix.arch }}" .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: base-${{ matrix.arch }}
           path: out/base-${{ matrix.arch }}.tar
@@ -161,18 +161,18 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false # the token is not left in .git/config for later steps
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true # a failed architecture has no artifact
         with:
           pattern: nodejs-*
           path: artifacts
           merge-multiple: true
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: base-*
@@ -269,9 +269,9 @@ jobs:
           openssl dgst -sha256 -verify tools/neko-repo/menu-signing.pub.pem \
             -signature site/index.json.sig site/index.json
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

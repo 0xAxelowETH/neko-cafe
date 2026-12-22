@@ -19,11 +19,11 @@ jobs:
     permissions:
       contents: write # to publish a GitHub Release for a v* tag
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false # the token is not left in .git/config for later steps
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -44,7 +44,7 @@ jobs:
 
       # Uses the Gradle version pinned in gradle/wrapper/gradle-wrapper.properties,
       # the same one local builds use.
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # Fails the build if a key, keystore, token or password was committed.
       - name: Check for committed secrets
@@ -61,7 +61,7 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: neko-cafe-debug
           path: app/build/outputs/apk/debug/*.apk
@@ -99,7 +99,7 @@ jobs:
           echo "apk=neko-cafe-$version.apk" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.release.outputs.apk != ''
         with:
           name: neko-cafe-release
@@ -123,7 +123,7 @@ jobs:
           gh release create "$TAG" "${{ steps.release.outputs.apk }}" \
             --title "Neko Cafe ${{ steps.release.outputs.version }}" --notes-file "$notes" "${flags[@]}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-reports
