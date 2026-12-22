@@ -152,6 +152,18 @@ not for publishing: anyone has that key, and Android refuses updates signed by a
 3. `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
    Increase `versionCode` in `app/build.gradle.kts` for every release you publish.
 
+### Device tests
+
+`.github/workflows/device-test.yml` builds the debug APK, starts Android 10 and Android 15
+emulators, opens the app and runs `tools/device-test/device-tests.sh` inside the app's sandbox
+(`adb shell run-as`) with the environment of the app's own shell. It covers the exec shim,
+`neko`/`pkg`/`apt` with a local test menu and, once the official menu has it, Node.js and npm.
+The same script works with a phone connected over adb:
+
+```
+tools/device-test/run.sh app/build/outputs/apk/debug/app-debug.apk
+```
+
 ### Unit tests
 ```
 ./gradlew testDebugUnitTest
@@ -203,5 +215,6 @@ app/src/main/
 app/src/test/                      # JVM unit tests (+ the sample menu in resources/)
 tools/neko-repo/                   # build.sh + package folders for publishing a menu
 tools/neko-repo/recipes/           # cross-compile scripts (nodejs/build.sh)
+tools/device-test/                 # emulator / phone tests (run.sh + device-tests.sh)
 docs/USAGE.md                      # usage guide
 ```
