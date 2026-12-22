@@ -189,8 +189,10 @@ on_menu() {
 base_test() {
   name="$1"
   shift
+  # Every base package builds for every architecture, so a missing one means its
+  # recipe failed in the last menu build (which only warns about it).
   if ! on_menu "$name"; then
-    skipped "$name (not on the menu for $(uname -m) yet)"
+    bad "$name is on the menu for $(uname -m)" "missing: its recipe failed in the last menu build"
     return 1
   fi
   expect "pkg install $name" "" pkg install -y "$name"

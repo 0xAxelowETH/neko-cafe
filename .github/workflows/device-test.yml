@@ -15,9 +15,10 @@ on:
     paths:
       - "app/**"
       - "tools/device-test/**"
-      - "tools/neko-repo/**"
       - ".github/workflows/device-test.yml"
-  # Test the published Node.js package after every menu update.
+  # Test the published packages after every menu update. (A push that only changes
+  # package recipes is not tested on its own: until the menu is rebuilt it would test
+  # the old packages.)
   workflow_run:
     workflows: ["Package menu"]
     types: [completed]

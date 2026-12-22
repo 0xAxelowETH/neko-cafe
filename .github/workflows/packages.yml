@@ -119,12 +119,12 @@ jobs:
           path: out/base-${{ matrix.arch }}.tar
           retention-days: 7
 
-      # Packages that built are published anyway; this marks the run so failures are seen.
+      # Packages that built are published anyway, so a failed recipe does not fail the
+      # run (and send a failure e-mail): it is a warning, listed in the run's summary, and
+      # the device tests report a package that is missing from the menu.
       - name: Report failed recipes
         if: steps.build.outputs.failed == 'true'
-        run: |
-          echo "::error::Some base packages failed for ${{ matrix.arch }}; see the build step."
-          exit 1
+        run: echo "::warning::Some base packages failed for ${{ matrix.arch }}; see the run summary."
 
   menu:
     needs: [nodejs, base]

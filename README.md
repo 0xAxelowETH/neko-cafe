@@ -162,7 +162,11 @@ not for publishing: anyone has that key, and Android refuses updates signed by a
 `.github/workflows/device-test.yml` builds the debug APK, starts Android 10 and Android 15
 emulators, opens the app and runs `tools/device-test/device-tests.sh` inside the app's sandbox
 (`adb shell run-as`) with the environment of the app's own shell. It covers the exec shim,
-`neko`/`pkg`/`apt` with a local test menu and, once the official menu has it, Node.js and npm.
+`neko`/`pkg`/`apt` with a local test menu, Node.js and npm, and every base package of the
+official menu (a base package missing from the menu is a failure). They run on pushes that
+change the app or the tests, and after every menu build; a push that only changes package
+recipes is tested once its menu build has published the new packages. A recipe that fails
+to build does not fail the menu build: it is a warning listed in that run's summary.
 The same script works with a phone connected over adb:
 
 ```

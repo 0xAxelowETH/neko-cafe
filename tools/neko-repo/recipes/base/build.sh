@@ -100,7 +100,7 @@ build_recipe() {
     echo "== $r: built in $((SECONDS - start)) s ($(du -sh "$OUT/$r" | cut -f1))"
     STATE[$r]=done
   else
-    echo "::error::$r failed for $ARCH (last lines of its log below)"
+    echo "::warning::$r failed for $ARCH (last lines of its log below)"
     tail -n 40 "$log"
     rm -rf "$OUT/$r"
     STATE[$r]=failed
@@ -113,4 +113,13 @@ for r in "${RECIPES[@]}"; do build_recipe "$r"; done
 echo
 echo "Summary for $ARCH:"
 for r in "${!STATE[@]}"; do echo "  $r: ${STATE[$r]}"; done | sort
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo "### Base packages for $ARCH"
+    for r in "${!STATE[@]}"; do
+      case "${STATE[$r]}" in done) m="built" ;; failed) m="**failed**" ;; *) m="${STATE[$r]}" ;; esac
+      echo "- $r: $m"
+    done | sort
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
 exit $failed_any
