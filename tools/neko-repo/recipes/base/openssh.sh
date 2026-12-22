@@ -39,6 +39,22 @@ static inline int neko_getdtablesize(void) {
 static inline void neko_bzero(void *p, size_t n) { memset(p, 0, n); }
 #define bzero neko_bzero
 H
+  # Android has no DNS resolver API for raw records (res_query and its state), which
+  # getrrsetbyname needs. It only serves VerifyHostKeyDNS (SSHFP), so it always fails here.
+  cat > openbsd-compat/getrrsetbyname.c <<'C'
+#include "includes.h"
+#if !defined(HAVE_GETRRSETBYNAME) && !defined(HAVE_LDNS)
+#include <stdlib.h>
+#include "getrrsetbyname.h"
+int getrrsetbyname(const char *hostname, unsigned int rdclass, unsigned int rdtype,
+                   unsigned int flags, struct rrsetinfo **res) {
+  (void) hostname; (void) rdclass; (void) rdtype; (void) flags;
+  *res = NULL;
+  return ERRSET_FAIL;
+}
+void freerrset(struct rrsetinfo *rrset) { free(rrset); }
+#endif
+C
   configure_android --sysconfdir="$NEKO_PREFIX/etc/ssh" --with-ssl-dir="$DEV" --with-zlib \
     --without-pam --without-selinux --without-kerberos5 --without-libedit \
     --without-security-key-builtin --disable-strip --disable-lastlog --disable-utmp \
