@@ -27,7 +27,12 @@ jobs:
         run: |
           SDKMANAGER="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+          # A download can arrive broken now and then ("Error reading Zip content"): try again.
+          for attempt in 1 2 3; do
+            "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null && break
+            [ "$attempt" = 3 ] && { echo "::error::Could not install the Android SDK packages"; exit 1; }
+            echo "::warning::SDK install failed (attempt $attempt); retrying"; sleep 15
+          done
 
       - uses: gradle/actions/setup-gradle@v4
 
