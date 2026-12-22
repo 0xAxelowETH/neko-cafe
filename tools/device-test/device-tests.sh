@@ -421,7 +421,7 @@ if base_test zip; then
   fi
 fi
 if base_test lua; then
-  expect "lua runs" "lua-ok 4" lua -e 'print("lua-ok", 2 + 2)'
+  expect "lua runs" "lua-ok 4" lua -e 'print("lua-ok " .. 2 + 2)'
 fi
 if base_test rsync; then
   expect "rsync copies a folder" "x" sh -c 'rsync -a "$1/src/" "$1/copy/" && cat "$1/copy/sub/b.txt"' _ "$W"
