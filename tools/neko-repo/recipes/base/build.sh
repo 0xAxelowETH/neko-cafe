@@ -29,7 +29,8 @@ mkdir -p "$DEV"
 . "$HERE/lib.sh"
 
 # Build order: a recipe comes after everything in its BUILD_AFTER.
-ALL_RECIPES=(ca-certificates ncurses bash nano less openssl curl git bzip2 xz libffi sqlite python openssh ripgrep)
+ALL_RECIPES=(ca-certificates ncurses bash nano less openssl curl git bzip2 xz libffi sqlite python openssh ripgrep
+  libevent tmux htop jq fd wget make libarchive vim)
 if [ $# -gt 0 ]; then RECIPES=("$@"); else RECIPES=("${ALL_RECIPES[@]}"); fi
 
 recipe_value() { (. "$HERE/$1.sh" && eval "printf '%s' \"\${$2:-}\""); }
