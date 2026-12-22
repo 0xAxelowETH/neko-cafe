@@ -42,8 +42,8 @@ android {
         // Deliberately 28: with targetSdk >= 29 Android forbids
         // executing programs stored in the app's data directory ($PREFIX/bin).
         targetSdk = 28
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     externalNativeBuild {
