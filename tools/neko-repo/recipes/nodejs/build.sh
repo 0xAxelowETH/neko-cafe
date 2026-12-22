@@ -48,6 +48,15 @@ if [ -f android-patches/trap-handler.h.patch ] && [ ! -f .neko-patched ]; then
   touch .neko-patched
 fi
 
+# zlib's CPU detection uses the NDK's old cpufeatures library on Android, which current NDKs
+# no longer ship (link error: android_getCpuFeatures). Android's libc has getauxval(), so
+# use the plain Linux code path instead.
+ZCPU=deps/zlib/cpu_features.c
+if grep -q '^#include <cpu-features.h>' "$ZCPU" && ! grep -q 'neko: Android' "$ZCPU"; then
+  sed -i '0,/^#include "zutil.h"/s//#include "zutil.h"\n\/* neko: Android uses the Linux getauxval() path (no cpufeatures library). *\/\n#if defined(ARMV8_OS_ANDROID)\n#undef ARMV8_OS_ANDROID\n#ifndef ARMV8_OS_LINUX\n#define ARMV8_OS_LINUX\n#endif\n#endif/' "$ZCPU"
+  grep -q 'neko: Android' "$ZCPU" || { echo "could not patch $ZCPU" >&2; exit 1; }
+fi
+
 export PATH="$TOOLCHAIN/bin:$PATH"
 export CC="$TOOLCHAIN/bin/$TRIPLE$API-clang"
 export CXX="$TOOLCHAIN/bin/$TRIPLE$API-clang++"
