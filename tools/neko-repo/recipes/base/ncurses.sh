@@ -22,6 +22,5 @@ build() {
   # Programs that look for -lncurses / -lcurses / -ltinfo get the wide-character library.
   local lib="$DEST$NEKO_PREFIX/lib"
   for alias in ncurses curses tinfo; do ln -sf libncursesw.a "$lib/lib$alias.a"; done
-  # toe (lists terminal types) is left out: the cross build installs a copy for the build machine.
-  rm -f "$DEST$NEKO_PREFIX/bin/ncursesw6-config" "$DEST$NEKO_PREFIX/bin/toe"
+  rm -f "$DEST$NEKO_PREFIX/bin/ncursesw6-config"
 }

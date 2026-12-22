@@ -89,13 +89,18 @@ prune_dev_files() {
 # Strips every ELF file and checks it: right CPU, 16 KB pages, and only libraries that
 # Android itself provides.
 strip_and_check() {
-  local root="$1" f machine needed lib
+  local root="$1" f machine needed lib header
   case "$ARCH" in aarch64) machine=AArch64 ;; x86_64) machine="X86-64" ;; esac
   while IFS= read -r -d '' f; do
     head -c 4 "$f" | grep -q 'ELF' || continue
     llvm-strip --strip-unneeded "$f"
-    llvm-readelf -h "$f" | grep -q "Machine:.*$machine" ||
-      { echo "$f: not built for $ARCH ($(llvm-readelf -h "$f" | sed -n 's/.*Machine: *//p'))" >&2; return 1; }
+    # (Output is read into a variable first: "readelf | grep -q" fails under pipefail when
+    # grep stops reading early.)
+    header="$(llvm-readelf -h "$f")"
+    case "$header" in
+      *"Machine:"*"$machine"*) ;;
+      *) echo "$f: not built for $ARCH ($(printf '%s\n' "$header" | sed -n 's/.*Machine: *//p'))" >&2; return 1 ;;
+    esac
     llvm-readelf -lW "$f" | awk '/LOAD/ && $NF != "0x4000" { bad=1 } END { exit bad }' ||
       { echo "$f: not aligned to 16 KB pages" >&2; return 1; }
     needed="$(llvm-readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')"

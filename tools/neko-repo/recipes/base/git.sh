@@ -20,12 +20,16 @@ build() {
     INSTALL_SYMLINKS=YesPlease SKIP_DASHED_BUILT_INS=YesPlease
     CURLDIR="$DEV" CURL_LDFLAGS="-L$DEV/lib -lcurl -lssl -lcrypto -lz"
     OPENSSLDIR="$DEV"
-    # Scripts and hooks run with Android's shell; make itself needs the build machine's.
-    SHELL_PATH=/system/bin/sh SHELL=/bin/sh
+    # The build runs its generator scripts with SHELL_PATH, so it must exist here. On the
+    # device /bin/sh is reached through the exec shim (and exists from Android 10 on);
+    # installed scripts are switched to /system/bin/sh below.
+    SHELL_PATH=/bin/sh
     DEFAULT_PAGER=less DEFAULT_EDITOR=nano
   )
   make -j"$(nproc)" "${opts[@]}" all
   make "${opts[@]}" DESTDIR="$DEST" install
+  { grep -rlI '^#!/bin/sh' "$DEST$NEKO_PREFIX/libexec/git-core" "$DEST$NEKO_PREFIX/share/git-core" 2>/dev/null || true; } |
+    xargs -r sed -i '1s|^#!/bin/sh|#!/system/bin/sh|'
   rm -rf "$DEST$NEKO_PREFIX/share/gitweb" "$DEST$NEKO_PREFIX/share/perl5" \
     "$DEST$NEKO_PREFIX/share/git-gui" "$DEST$NEKO_PREFIX/share/gitk"
 }
