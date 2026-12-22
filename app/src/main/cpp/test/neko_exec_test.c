@@ -104,9 +104,33 @@ static void test_parse_shebang(void) {
     CHECK(!neko_parse_shebang(a, strlen(a), tiny, sizeof(tiny), arg, sizeof(arg)));
 }
 
+static void test_path_next(void) {
+    char out[64];
+    size_t pos = 0;
+    const char *list = "/a/bin::/system/bin:";
+    CHECK(neko_path_next(list, &pos, "env", out, sizeof(out)) && strcmp(out, "/a/bin/env") == 0);
+    CHECK(neko_path_next(list, &pos, "env", out, sizeof(out)) && strcmp(out, "./env") == 0);
+    CHECK(neko_path_next(list, &pos, "env", out, sizeof(out)) && strcmp(out, "/system/bin/env") == 0);
+    CHECK(neko_path_next(list, &pos, "env", out, sizeof(out)) && strcmp(out, "./env") == 0);
+    CHECK(!neko_path_next(list, &pos, "env", out, sizeof(out)));
+    CHECK(!neko_path_next(list, &pos, "env", out, sizeof(out))); /* stays finished */
+
+    pos = 0;
+    CHECK(neko_path_next("", &pos, "sh", out, sizeof(out)) && strcmp(out, "./sh") == 0);
+    CHECK(!neko_path_next("", &pos, "sh", out, sizeof(out)));
+
+    /* An entry that does not fit is skipped, the next one is still tried. */
+    char small[16];
+    pos = 0;
+    CHECK(neko_path_next("/a/very/long/directory:/bin", &pos, "sh", small, sizeof(small)) &&
+          strcmp(small, "/bin/sh") == 0);
+    CHECK(!neko_path_next("/a/very/long/directory:/bin", &pos, "sh", small, sizeof(small)));
+}
+
 int main(void) {
     test_map_path();
     test_parse_shebang();
+    test_path_next();
     if (failures == 0) printf("neko_exec_core: all tests passed\n");
     return failures == 0 ? 0 : 1;
 }

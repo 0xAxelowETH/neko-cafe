@@ -183,7 +183,9 @@ They run on the computer (no device needed) and cover:
 - Packages built for other Android terminal apps cannot be reused directly, because they are
   compiled for that app's own install directory (`$PREFIX`).
 - **Exec shim**: Android has no `/bin` or `/usr/bin`. The shell starts with
-  `LD_PRELOAD=libnekoexec.so` (`app/src/main/cpp/neko_exec.c`), which wraps `execve()`:
+  `LD_PRELOAD=libnekoexec.so` (`app/src/main/cpp/neko_exec.c`), which wraps `execve()` and
+  the `execv`/`execvp`/`execvpe`/`execl*` family (newer Android versions no longer send those
+  through an interposable `execve`, so Node.js's `child_process` would miss the shim):
   a program path in `/bin`, `/usr/bin`, `/usr/local/bin`, `/sbin` or `/usr/sbin` runs from
   `$PREFIX/bin` or `/system/bin` instead, and so does the interpreter of a script with
   such a `#!` line. Native libraries are extracted on install (`useLegacyPackaging`) so the

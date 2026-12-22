@@ -28,4 +28,11 @@ int neko_map_path(const char *prefix, const char *path, char *out, size_t out_le
 int neko_parse_shebang(const char *buf, size_t n, char *interp, size_t interp_len,
                        char *arg, size_t arg_len);
 
+/*
+ * Walks a PATH-style list like Android's libc does for execvp(): call it with *pos = 0, then
+ * again until it returns 0. Each call writes "<dir>/<file>" for the next entry to `out`;
+ * an empty entry means the current directory. Entries that do not fit in `out` are skipped.
+ */
+int neko_path_next(const char *path_list, size_t *pos, const char *file, char *out, size_t out_len);
+
 #endif

@@ -46,7 +46,11 @@ object NekoCli {
             1
         }
         out.flush()
-        System.exit(code)
+        System.err.flush()
+        // halt() rather than exit(): the work is done and flushed (files are written atomically),
+        // and on some Android versions the runtime's shutdown under app_process can crash
+        // (seen as "Segmentation fault" after a successful command on Android 10).
+        Runtime.getRuntime().halt(code)
     }
 
     private fun run(args: List<String>): Int {

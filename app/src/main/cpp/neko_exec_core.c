@@ -80,3 +80,26 @@ int neko_parse_shebang(const char *buf, size_t n, char *interp, size_t interp_le
     if (i >= n) return 0;
     return 1;
 }
+
+int neko_path_next(const char *path_list, size_t *pos, const char *file, char *out, size_t out_len) {
+    const size_t done = (size_t) -1;
+    size_t file_len = strlen(file);
+    while (*pos != done) {
+        size_t start = *pos, end = start;
+        while (path_list[end] != '\0' && path_list[end] != ':') end++;
+        *pos = path_list[end] == '\0' ? done : end + 1;
+
+        const char *dir = path_list + start;
+        size_t dir_len = end - start;
+        if (dir_len == 0) { /* empty entry: the current directory, as in a shell */
+            dir = ".";
+            dir_len = 1;
+        }
+        if (dir_len + 1 + file_len + 1 > out_len) continue;
+        memcpy(out, dir, dir_len);
+        out[dir_len] = '/';
+        memcpy(out + dir_len + 1, file, file_len + 1);
+        return 1;
+    }
+    return 0;
+}
