@@ -449,22 +449,34 @@ class MainActivity : Activity(), SessionManager.Listener, TerminalView.Listener 
                 "• The ☰ button (top right) has Packages, AI agents, Settings and more.\n\n" +
                 "What would you like first?"
         }
-        val actions = arrayOf(
-            "Install Python and git",
-            "Link my phone's storage (Download, photos)",
-            "Add an AI agent",
-            "Just let me explore",
-        )
-        dialog()
+        // The text comes first and the choices after it. (AlertDialog.setItems would put the
+        // list above the text.)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(text)
+        }
+        var shown: AlertDialog? = null
+        fun choice(label: String, action: () -> Unit) {
+            box.addView(TextView(this).apply {
+                this.text = label
+                setTextColor(CafeColors.GINGER)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                setPadding(0, dp(14), 0, dp(14))
+                val ripple = TypedValue()
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+                setBackgroundResource(ripple.resourceId)
+                isClickable = true
+                setOnClickListener { shown?.dismiss(); action() }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        choice("Install Python and git") { typeCommand("pkg update && pkg install -y python git") }
+        choice("Link my phone's storage (Download, photos)") { requestStorage() }
+        choice("Add an AI agent") { startActivity(Intent(this, AgentsActivity::class.java)) }
+        choice("Just let me explore") {}
+        shown = dialog()
             .setTitle("A cozy terminal for Android")
-            .setView(padded(text))
-            .setItems(actions) { _, which ->
-                when (which) {
-                    0 -> typeCommand("pkg update && pkg install -y python git")
-                    1 -> requestStorage()
-                    2 -> startActivity(Intent(this, AgentsActivity::class.java))
-                }
-            }
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
             .setOnDismissListener { settings.onboarded = true }
             .show()
     }

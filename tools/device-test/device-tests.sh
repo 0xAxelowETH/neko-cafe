@@ -394,6 +394,10 @@ if base_test tmux; then
 fi
 if base_test htop; then
   expect "htop runs" "htop 3" htop --version
+  # Android 8+ blocks /proc/stat; htop used to stop with "Cannot open /proc/stat".
+  check "htop starts without /proc/stat" sh -c '
+    out=$(TERM=xterm-256color timeout 10 htop -n 1 < /dev/null 2>&1)
+    case "$out" in *"/proc/stat"*) echo "$out" | tail -n 3; exit 1 ;; esac'
 fi
 if base_test jq; then
   expect "jq filters JSON" "42" sh -c 'echo "{\"a\":{\"b\":42}}" | jq .a.b'

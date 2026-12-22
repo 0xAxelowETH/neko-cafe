@@ -38,14 +38,14 @@ jobs:
       matrix:
         arch: [aarch64, x86_64]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # the token is not left in .git/config for later steps
 
       # A finished build is reused until the Node.js version, NDK or recipe changes.
       - name: Reuse an earlier build
         id: cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/nodejs-${{ matrix.arch }}.tar
           key: nodejs-${{ env.NODE_VERSION }}-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ hashFiles('tools/neko-repo/recipes/nodejs/**') }}
@@ -76,7 +76,7 @@ jobs:
           # A tar keeps symlinks (bin/npm) and permissions, which artifacts would lose.
           tar -cf "out/nodejs-${{ matrix.arch }}.tar" -C "out/nodejs-${{ matrix.arch }}" .
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nodejs-${{ matrix.arch }}
           path: out/nodejs-${{ matrix.arch }}.tar
@@ -91,21 +91,21 @@ jobs:
       matrix:
         arch: [aarch64, x86_64]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # the token is not left in .git/config for later steps
 
       # Packages finished by earlier runs are reused (build.sh skips any whose recipe is
       # unchanged), so a failing recipe can be fixed without rebuilding the others.
       - name: Restore earlier builds
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/base-${{ matrix.arch }}
           key: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
           restore-keys: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-
 
       # Cross-compiling Python needs the same Python version on the build machine.
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
 
@@ -126,7 +126,7 @@ jobs:
 
       - name: Keep finished builds for the next run
         if: always()
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/base-${{ matrix.arch }}
           key: base-${{ matrix.arch }}-ndk${{ env.NDK_VERSION }}-${{ github.run_id }}
@@ -134,7 +134,7 @@ jobs:
       - name: Pack the packages
         run: tar -cf "out/base-${{ matrix.arch }}.tar" --exclude=./.dev -C "out/base-${{ matrix.arch }}" .
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: base-${{ matrix.arch }}
           path: out/base-${{ matrix.arch }}.tar
@@ -161,18 +161,18 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # the token is not left in .git/config for later steps
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true # a failed architecture has no artifact
         with:
           pattern: nodejs-*
           path: artifacts
           merge-multiple: true
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           pattern: base-*
@@ -269,9 +269,9 @@ jobs:
           openssl dgst -sha256 -verify tools/neko-repo/menu-signing.pub.pem \
             -signature site/index.json.sig site/index.json
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
 
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

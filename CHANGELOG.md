@@ -32,6 +32,9 @@ All notable changes to Neko Cafe. Versions follow the app's `versionName`.
 - **Signed menu**: the app checks the signature of the official menu.
 
 ### Fixed
+- `htop` works on Android 8 and later, where apps may not read `/proc/stat` (it stopped
+  with "Cannot open /proc/stat"); the CPU meters stay at 0 there (htop 3.4.1-1 on the menu).
+- The welcome card shows its text first and the choices after it.
 - `pkg` tries a download again when the network drops out for a moment (no DNS, a reset
   connection) instead of failing the whole install.
 - Node.js programs that crash print their error in the terminal instead of exiting silently
@@ -49,6 +52,8 @@ All notable changes to Neko Cafe. Versions follow the app's `versionName`.
   longer end a bracketed paste early.
 - Restoring a backup warns that it can change your shell settings.
 - The Node.js source is checked against a hash kept in the repository.
+- Every GitHub Action the workflows use is pinned to a commit, so a moved tag cannot change
+  what runs in the build.
 - Every push is checked for committed keys, tokens and passwords, and the release and menu keys
   are removed from the build machine even when a build fails.
 - The package manager refuses a signed menu older than the one it has (an old menu could be

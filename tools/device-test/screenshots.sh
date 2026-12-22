@@ -72,6 +72,8 @@ if wait_for usr/bin/htop 300; then
   shot 04-htop 4
   adb shell input text q
   sleep 1
+  # If htop had already ended, the "q" went to the shell: delete it again.
+  adb shell input keyevent 67
 fi
 
 type_line "clear"
