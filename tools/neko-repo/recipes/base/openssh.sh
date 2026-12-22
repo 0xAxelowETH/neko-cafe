@@ -34,6 +34,10 @@ static inline int neko_getdtablesize(void) {
   return 1024;
 }
 #define getdtablesize neko_getdtablesize
+/* bionic's bzero is a macro; openssh takes its address, so give it a real function. */
+#undef bzero
+static inline void neko_bzero(void *p, size_t n) { memset(p, 0, n); }
+#define bzero neko_bzero
 H
   configure_android --sysconfdir="$NEKO_PREFIX/etc/ssh" --with-ssl-dir="$DEV" --with-zlib \
     --without-pam --without-selinux --without-kerberos5 --without-libedit \
