@@ -13,6 +13,8 @@ build() {
   # getpwuid() for the current user reports $HOME instead, so ~/.ssh is the app's.
   cat > neko_pw.h <<'H'
 #include <pwd.h>
+#include <string.h>
+#include <strings.h>
 #include <stdlib.h>
 #include <unistd.h>
 static inline struct passwd *neko_getpwuid(uid_t uid) {
