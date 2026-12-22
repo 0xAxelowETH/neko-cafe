@@ -22,6 +22,16 @@ static inline struct passwd *neko_getpwuid(uid_t uid) {
   return pw;
 }
 #define getpwuid neko_getpwuid
+/* getdtablesize() does not exist on Android: the limit on open files. */
+#include <limits.h>
+#include <sys/resource.h>
+static inline int neko_getdtablesize(void) {
+  struct rlimit r;
+  if (getrlimit(RLIMIT_NOFILE, &r) == 0 && r.rlim_cur != RLIM_INFINITY && r.rlim_cur < INT_MAX)
+    return (int) r.rlim_cur;
+  return 1024;
+}
+#define getdtablesize neko_getdtablesize
 H
   configure_android --sysconfdir="$NEKO_PREFIX/etc/ssh" --with-ssl-dir="$DEV" --with-zlib \
     --without-pam --without-selinux --without-kerberos5 --without-libedit \
@@ -29,7 +39,8 @@ H
     --disable-utmpx --disable-wtmp --disable-wtmpx --disable-pututline --disable-pututxline \
     --with-privsep-path="$NEKO_PREFIX/var/empty" --with-pid-dir="$NEKO_PREFIX/var/run" \
     --with-default-path="$NEKO_PREFIX/bin:/system/bin" \
-    ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes
+    ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes \
+    ac_cv_func_bzero=yes
   local tools=(ssh scp sftp ssh-keygen ssh-agent ssh-add ssh-keyscan)
   # Both headers are added when compiling only (configure's checks clash with them).
   make -j"$(nproc)" CC="$CC $ANDROID_COMPAT -include $PWD/neko_pw.h" "${tools[@]}"
