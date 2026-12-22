@@ -19,7 +19,9 @@ build() {
     NO_PERL=YesPlease NO_PYTHON=YesPlease NO_EXPAT=YesPlease
     INSTALL_SYMLINKS=YesPlease SKIP_DASHED_BUILT_INS=YesPlease
     CURLDIR="$DEV" CURL_LDFLAGS="-L$DEV/lib -lcurl -lssl -lcrypto -lz"
-    OPENSSLDIR="$DEV" SHELL_PATH=/system/bin/sh
+    OPENSSLDIR="$DEV"
+    # Scripts and hooks run with Android's shell; make itself needs the build machine's.
+    SHELL_PATH=/system/bin/sh SHELL=/bin/sh
     DEFAULT_PAGER=less DEFAULT_EDITOR=nano
   )
   make -j"$(nproc)" "${opts[@]}" all

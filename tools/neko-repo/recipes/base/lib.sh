@@ -94,7 +94,8 @@ strip_and_check() {
   while IFS= read -r -d '' f; do
     head -c 4 "$f" | grep -q 'ELF' || continue
     llvm-strip --strip-unneeded "$f"
-    llvm-readelf -h "$f" | grep -q "Machine:.*$machine" || { echo "$f: not built for $ARCH" >&2; return 1; }
+    llvm-readelf -h "$f" | grep -q "Machine:.*$machine" ||
+      { echo "$f: not built for $ARCH ($(llvm-readelf -h "$f" | sed -n 's/.*Machine: *//p'))" >&2; return 1; }
     llvm-readelf -lW "$f" | awk '/LOAD/ && $NF != "0x4000" { bad=1 } END { exit bad }' ||
       { echo "$f: not aligned to 16 KB pages" >&2; return 1; }
     needed="$(llvm-readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')"
