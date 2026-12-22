@@ -42,11 +42,11 @@ jobs:
       matrix:
         api: [29, 35]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false # the token is not left in .git/config for later steps
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -62,7 +62,7 @@ jobs:
             echo "::warning::SDK install failed (attempt $attempt); retrying"; sleep 15
           done
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Build the debug APK
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
@@ -88,7 +88,7 @@ jobs:
 
       - name: Keep the test output
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: device-test-android-${{ matrix.api }}
           path: device-test-out/
