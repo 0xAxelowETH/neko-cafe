@@ -446,7 +446,7 @@ Once `bash` is installed (`$PREFIX/bin/bash`), new sessions start it automatical
 |-------------------------------------------|----------------------------------------------------------|
 | "No menu source is set yet"               | `pkg source https://0xaxeloweth.github.io/neko-cafe`     |
 | `pkg install` says a package is not found | `pkg update` first                                       |
-| Download fails                            | Check the internet connection; try again                 |
+| Download fails                            | `pkg` already tries 3 times; check the connection, retry |
 | `Permission denied` running a file        | `chmod +x <file>`                                        |
 | `not executable: 64-bit ELF file`         | The program was built for another CPU type               |
 | A program hangs                           | CTRL then `c`; or close the session from its tab         |
@@ -455,6 +455,7 @@ Once `bash` is installed (`$PREFIX/bin/bash`), new sessions start it automatical
 | "The menu's signature is not valid"       | Try again later; if it persists, report it (Security)    |
 | An agent says its key is missing          | `neko agent key <name>`, then open a new session         |
 | `~/storage` is empty or "Permission denied" | Run `neko setup-storage` again and allow access        |
+| `htop` shows CPU 0% and load "nan"        | Normal on Android 8+: apps may not read the CPU figures  |
 
 To start over completely, clear the app's storage in Android settings (this deletes your
 home folder and every installed package).
