@@ -14,9 +14,38 @@ fun interface Fetcher {
     fun download(url: String, dest: File, progress: (Long, Long) -> Unit)
 }
 
-/** Fetches http(s):// and file:// URLs. */
+/** A download that must not be tried again (too large, or refused by the server). */
+open class FinalDownloadException(message: String) : IOException(message)
+
+/**
+ * Fetches http(s):// and file:// URLs. Phone networks drop out now and then (no DNS for a
+ * moment, a reset connection), so a failed download is tried [ATTEMPTS] times before giving up;
+ * a refusal from the server or a download over its size limit is not retried.
+ */
 object UrlFetcher : Fetcher {
+    const val ATTEMPTS = 3
+    /** Pause before attempt 2, 3, ...; tests set it to zero. */
+    @Volatile var retryDelaysMs = longArrayOf(2_000, 5_000)
+
     override fun download(url: String, dest: File, progress: (Long, Long) -> Unit) {
+        var attempt = 1
+        while (true) {
+            try {
+                downloadOnce(url, dest, progress)
+                return
+            } catch (e: FinalDownloadException) {
+                throw e
+            } catch (e: java.io.FileNotFoundException) {
+                throw e // not there: trying again will not help
+            } catch (e: IOException) {
+                if (attempt >= ATTEMPTS) throw e
+                Thread.sleep(retryDelaysMs.getOrElse(attempt - 1) { retryDelaysMs.lastOrNull() ?: 0 })
+                attempt++
+            }
+        }
+    }
+
+    private fun downloadOnce(url: String, dest: File, progress: (Long, Long) -> Unit) {
         val conn = URL(url).openConnection()
         conn.connectTimeout = 15_000
         conn.readTimeout = 30_000
@@ -24,7 +53,12 @@ object UrlFetcher : Fetcher {
         if (conn is HttpURLConnection) {
             conn.instanceFollowRedirects = true
             val code = conn.responseCode
-            if (code !in 200..299) throw IOException("HTTP $code for $url")
+            if (code !in 200..299) {
+                val message = "HTTP $code for $url"
+                // Server errors (5xx) and rate limits may pass; anything else will not.
+                if (code in 500..599 || code == 429 || code == 408) throw IOException(message)
+                throw FinalDownloadException(message)
+            }
         }
         val total = conn.contentLengthLong
         conn.getInputStream().use { input ->
@@ -363,7 +397,7 @@ class PackageManager(
 
         /** A download progress callback that stops the download once it passes [max] bytes. */
         fun limited(max: Long, what: String): (Long, Long) -> Unit = { done, _ ->
-            if (max > 0 && done > max) throw IOException("$what is larger than expected ($max bytes); stopped")
+            if (max > 0 && done > max) throw FinalDownloadException("$what is larger than expected ($max bytes); stopped")
         }
 
         const val OFFICIAL_SOURCE = "https://0xaxeloweth.github.io/neko-cafe"

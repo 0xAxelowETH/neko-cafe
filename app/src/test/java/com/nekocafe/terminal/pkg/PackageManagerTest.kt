@@ -532,6 +532,32 @@ class PackageManagerTest {
     }
 
     @Test
+    fun aBrokenConnectionIsTriedAgainButAMissingFileIsNot() {
+        val saved = UrlFetcher.retryDelaysMs
+        UrlFetcher.retryDelaysMs = longArrayOf(0, 0)
+        try {
+            // A local port with nothing listening: the connection fails every time.
+            val dest = tmp.newFile("out")
+            val start = System.nanoTime()
+            try {
+                UrlFetcher.download("http://127.0.0.1:9/menu.json", dest) { _, _ -> }
+                fail("nothing listens there")
+            } catch (_: java.io.IOException) {
+            }
+            // A missing file fails at once, without retry pauses.
+            UrlFetcher.retryDelaysMs = longArrayOf(60_000, 60_000)
+            try {
+                UrlFetcher.download(File(repo, "missing.json").toURI().toString(), dest) { _, _ -> }
+                fail("the file does not exist")
+            } catch (_: java.io.FileNotFoundException) {
+            }
+            assertTrue((System.nanoTime() - start) / 1_000_000 < 30_000)
+        } finally {
+            UrlFetcher.retryDelaysMs = saved
+        }
+    }
+
+    @Test
     fun otherSourcesNeedNoSignature() {
         publish("hello", "1.0", archive = tarGz("bin/hello" to "hi"))
         assertFalse(pm.isSignedSource())

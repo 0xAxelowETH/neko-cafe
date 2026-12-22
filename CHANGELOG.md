@@ -32,6 +32,8 @@ All notable changes to Neko Cafe. Versions follow the app's `versionName`.
 - **Signed menu**: the app checks the signature of the official menu.
 
 ### Fixed
+- `pkg` tries a download again when the network drops out for a moment (no DNS, a reset
+  connection) instead of failing the whole install.
 - Node.js programs that crash print their error in the terminal instead of exiting silently
   (Node.js 26.15.1-1 on the menu).
 - Gemini CLI starts on Android.
