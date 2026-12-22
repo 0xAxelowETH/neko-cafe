@@ -10,7 +10,9 @@ OUT="${2:-screenshots}"
 PKG=com.nekocafe.terminal
 mkdir -p "$OUT"
 
-asapp() { adb shell "run-as $PKG sh -c '$1'"; }
+asapp() { timeout 60 adb shell "run-as $PKG sh -c '$1'"; }
+# No single adb call may hang the whole job (Android 29 once waited forever on one).
+adbt() { timeout 60 adb "$@"; }
 
 # Types text into the focused terminal (no single quotes in the text), then Enter.
 type_line() {
@@ -37,7 +39,7 @@ shot() {
 
 # Opens one of the app's screens (debug builds accept this from adb; see MainActivity).
 screen() {
-  adb shell am start -W -n "$PKG/.MainActivity" --es neko.test.screen "$1" > /dev/null 2>&1
+  adbt shell am start -n "$PKG/.MainActivity" --es neko.test.screen "$1" > /dev/null 2>&1
 }
 
 adb wait-for-device
