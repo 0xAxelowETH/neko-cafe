@@ -159,7 +159,13 @@ if [ $node_ready -eq 1 ]; then
   chmod 700 "$TMPDIR/t-node"
   expect "#!/usr/bin/env node script" "node-script-ok x,y" "$TMPDIR/t-node" x y
   expect "child_process uses the shell" "cp-ok" node -e 'process.stdout.write(require("child_process").execSync("echo cp-ok").toString())'
-  expect "child_process can run /usr/bin/env" "spawn-ok" node -e 'process.stdout.write(require("child_process").execFileSync("/usr/bin/env", ["echo", "spawn-ok"]).toString())'
+  # Reports everything about the child, so a failure explains itself.
+  SPAWN_JS='const r = require("child_process").spawnSync(process.argv[1], process.argv.slice(2), { encoding: "utf8" });
+console.log(JSON.stringify({ status: r.status, signal: r.signal, error: r.error && r.error.message, stdout: r.stdout, stderr: r.stderr }));
+process.exit(r.status === 0 ? 0 : 1);'
+  expect "child_process can run /usr/bin/env" "spawn-ok" node -e "$SPAWN_JS" /usr/bin/env echo spawn-ok
+  expect "child_process can run a #!/usr/bin/env node script" "node-script-ok" node -e "$SPAWN_JS" "$TMPDIR/t-node" z
+  expect "child_process can run /system/bin/env" "system-ok" node -e "$SPAWN_JS" /system/bin/env echo system-ok
   expect "HTTPS from node (fetch)" "200" node -e 'fetch("https://registry.npmjs.org/semver").then(r => console.log(r.status)).catch(e => { console.error(e); process.exit(1) })'
   expect "npm install -g (pure JS package)" "added" npm install -g semver --no-fund --no-audit
   expect "npm global command runs" "1.2.3" semver 1.2.3
